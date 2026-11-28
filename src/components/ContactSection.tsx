@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import { CLUB_INFO } from '../data/clubData';
 import { soundEffects } from '../utils/audioEffects';
+import { parseJsonResponse } from '../utils/fetchJson';
+import { IkoyiOfficeMap } from './IkoyiOfficeMap';
 import confetti from 'canvas-confetti';
 import { 
   MapPin, 
@@ -105,8 +107,8 @@ export function ContactSection() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ audioBase64, mimeType, language: micLang }),
       });
-      const data = await res.json();
-      if (!res.ok || !data?.ok) {
+      const data = await parseJsonResponse<{ ok?: boolean; error?: string; transcript?: string }>(res);
+      if (!data?.ok) {
         setMicError(data?.error || 'Transcription could not complete.');
         setMicStatus('');
         return;
@@ -121,8 +123,8 @@ export function ContactSection() {
       } else {
         setMicStatus('No speech detected in the recording.');
       }
-    } catch (_) {
-      setMicError('Network error while transcribing voice recording.');
+    } catch (err) {
+      setMicError(err instanceof Error ? err.message : 'Network error while transcribing voice recording.');
       setMicStatus('');
     } finally {
       setIsTranscribing(false);
@@ -372,6 +374,31 @@ export function ContactSection() {
 
         </div>
 
+        {/* Interactive Ikoyi Lagos Office & Local Landmarks Map (React Leaflet) */}
+        <div className="mb-16 bg-neutral-50 rounded-3xl p-6 sm:p-8 border-2 border-emerald-500/25 shadow-lg space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <span className="inline-block bg-emerald-700 text-white text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full">
+                Interactive Ikoyi GIS Map
+              </span>
+              <h3 className="text-2xl sm:text-3xl font-black text-black font-heading uppercase mt-2">
+                77 Awolowo Road, Ikoyi SW — Office &amp; Nearby Landmarks
+              </h3>
+              <p className="text-xs text-neutral-600 mt-1">
+                Zoom closely into our Ikoyi Lagos headquarters (Postcode: 101233) or jump directly to nearby landmarks including Mobil Station, YMCA Building, SPAR Market, and Ribadu / Falomo Bridge.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent('simolat:open-fullscreen-map'))}
+              className="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-black text-xs uppercase tracking-wider shadow-md transition-colors cursor-pointer"
+            >
+              ⛶ Open Fullscreen Map
+            </button>
+          </div>
+          <IkoyiOfficeMap height={380} />
+        </div>
+
         {/* Main Interactive Contact Grid (Form + Department Directory) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start mb-20">
           
@@ -431,7 +458,7 @@ export function ContactSection() {
               <form onSubmit={handleSubmit} className="space-y-4">
                 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
+                  <div className="contact-field-enter contact-field-delay-1">
                     <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider mb-1">
                       Your Full Name *
                     </label>
@@ -441,11 +468,11 @@ export function ContactSection() {
                       value={formData.name}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                       placeholder="e.g. Oluwaseun Adeleke"
-                      className="w-full bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-400 transition-colors"
+                      className="w-full bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 transition-[border-color,box-shadow,background-color] duration-200"
                     />
                   </div>
 
-                  <div>
+                  <div className="contact-field-enter contact-field-delay-2">
                     <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider mb-1">
                       Email Address *
                     </label>
@@ -455,13 +482,13 @@ export function ContactSection() {
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                       placeholder="name@email.com"
-                      className="w-full bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-400 transition-colors"
+                      className="w-full bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 transition-[border-color,box-shadow,background-color] duration-200"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
+                  <div className="contact-field-enter contact-field-delay-3">
                     <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider mb-1">
                       Phone Number (Optional)
                     </label>
@@ -470,18 +497,18 @@ export function ContactSection() {
                       value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                       placeholder="+234 ... / +44 ..."
-                      className="w-full bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-400 transition-colors"
+                      className="w-full bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 transition-[border-color,box-shadow,background-color] duration-200"
                     />
                   </div>
 
-                  <div>
+                  <div className="contact-field-enter contact-field-delay-3">
                     <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider mb-1">
                       Target Department *
                     </label>
                     <select
                       value={formData.department}
                       onChange={(e) => setFormData({ ...formData, department: e.target.value })}
-                      className="w-full bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-400 transition-colors"
+                      className="w-full bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 transition-[border-color,box-shadow,background-color] duration-200"
                     >
                       <option value="General Inquiries">General Club Secretariat</option>
                       <option value="Ticketing & Hospitality">Matchday Tickets & Hospitality</option>
@@ -492,7 +519,7 @@ export function ContactSection() {
                   </div>
                 </div>
 
-                <div>
+                <div className="contact-field-enter contact-field-delay-4">
                   <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider mb-1">
                     Subject Line *
                   </label>
@@ -502,11 +529,11 @@ export function ContactSection() {
                     value={formData.subject}
                     onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
                     placeholder="e.g. VIP Box Reservation for Continental Clash"
-                    className="w-full bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-400 transition-colors"
+                    className="w-full bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 transition-[border-color,box-shadow,background-color] duration-200"
                   />
                 </div>
 
-                <div>
+                <div className="contact-field-enter contact-field-delay-5">
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                     <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider">
                       Your Message / Detailed Request *
@@ -596,11 +623,11 @@ export function ContactSection() {
                     value={formData.message}
                     onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                     placeholder="Type or click 'Dictate Inquiry' to record and transcribe your message using your microphone..."
-                    className="w-full bg-neutral-900 border border-neutral-800 rounded-xl p-3.5 text-xs text-white focus:outline-none focus:border-emerald-400 transition-colors"
+                    className="w-full bg-neutral-900 border border-neutral-800 rounded-xl p-3.5 text-xs text-white focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 transition-[border-color,box-shadow,background-color] duration-200"
                   />
                 </div>
 
-                <div className="pt-2">
+                <div className="pt-2 contact-field-enter contact-field-delay-6">
                   <button
                     type="submit"
                     className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-black py-3.5 rounded-xl font-black text-xs uppercase tracking-wider shadow-lg shadow-emerald-500/20 transition-all cursor-pointer"

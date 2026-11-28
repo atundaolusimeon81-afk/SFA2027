@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CLUB_INFO } from '../data/clubData';
+import { BlurUpImage } from './BlurUpImage';
 import { 
   Image as ImageIcon, 
   ZoomIn, 
@@ -207,10 +208,12 @@ export function GallerySection() {
             >
               {/* Photo Box */}
               <div className="relative aspect-video overflow-hidden bg-neutral-900">
-                <img
+                <BlurUpImage
                   src={photo.image}
                   alt={photo.title}
+                  placeholderTone="emerald"
                   referrerPolicy="no-referrer"
+                  wrapperClassName="w-full h-full"
                   className="w-full h-full object-cover object-center group-hover:scale-108 transition-transform duration-700 ease-out"
                 />
                 
@@ -291,10 +294,13 @@ export function GallerySection() {
 
             {/* Modal Image Display Area with Nav Arrows */}
             <div className="relative bg-black flex-1 flex items-center justify-center min-h-[350px] sm:min-h-[480px] overflow-hidden group">
-              <img
+              <BlurUpImage
                 src={currentPhoto.image}
                 alt={currentPhoto.title}
+                priority
+                placeholderTone="stadium"
                 referrerPolicy="no-referrer"
+                wrapperClassName="flex items-center justify-center w-full h-full"
                 className="max-h-[65vh] w-auto max-w-full object-contain mx-auto shadow-2xl"
               />
 

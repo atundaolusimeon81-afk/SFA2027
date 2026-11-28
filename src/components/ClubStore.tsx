@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { CLUB_SHOP_ITEMS, CLUB_INFO, ShopItem } from '../data/clubData';
 import { soundEffects } from '../utils/audioEffects';
 import confetti from 'canvas-confetti';
@@ -43,6 +43,33 @@ export function ClubStore({
   const [hasChampionBadge, setHasChampionBadge] = useState<boolean>(true);
   const [customAddedSuccess, setCustomAddedSuccess] = useState<boolean>(false);
   const [checkoutComplete, setCheckoutComplete] = useState<boolean>(false);
+  const [newlyAddedIds, setNewlyAddedIds] = useState<Set<string>>(new Set());
+  const prevCartIdsRef = useRef<Set<string>>(new Set(cart.map((item) => item.id)));
+
+  useEffect(() => {
+    const currentIds = new Set(cart.map((item) => item.id));
+    const added: string[] = [];
+    currentIds.forEach((id) => {
+      if (!prevCartIdsRef.current.has(id)) added.push(id);
+    });
+    prevCartIdsRef.current = currentIds;
+
+    if (added.length > 0) {
+      setNewlyAddedIds((prev) => {
+        const next = new Set(prev);
+        added.forEach((id) => next.add(id));
+        return next;
+      });
+      const timer = window.setTimeout(() => {
+        setNewlyAddedIds((prev) => {
+          const next = new Set(prev);
+          added.forEach((id) => next.delete(id));
+          return next;
+        });
+      }, 1200);
+      return () => window.clearTimeout(timer);
+    }
+  }, [cart]);
 
   const filteredItems = CLUB_SHOP_ITEMS.filter((item) => {
     if (selectedCategory === 'all') return true;
@@ -444,10 +471,16 @@ export function ClubStore({
                   </button>
                 </div>
               ) : (
-                cart.map((cartItem) => (
+                cart.map((cartItem) => {
+                  const isNewlyAdded = newlyAddedIds.has(cartItem.id);
+                  return (
                   <div
                     key={cartItem.id}
-                    className="bg-black rounded-xl p-4 border border-neutral-800 flex items-center gap-4"
+                    className={`cart-item-enter rounded-xl p-4 border flex items-center gap-4 transition-[background-color,border-color,box-shadow] duration-500 ${
+                      isNewlyAdded
+                        ? 'bg-emerald-950/30 border-emerald-400/70 ring-1 ring-emerald-400/50 shadow-lg shadow-emerald-500/10'
+                        : 'bg-black border-neutral-800'
+                    }`}
                   >
                     <div className="w-16 h-16 rounded-lg bg-neutral-900 border border-neutral-800 overflow-hidden shrink-0">
                       <img 
@@ -502,7 +535,8 @@ export function ClubStore({
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
-                ))
+                  );
+                })
               )}
             </div>
 

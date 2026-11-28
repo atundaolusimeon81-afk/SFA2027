@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { CLUB_INFO, NEXT_MATCH } from '../data/clubData';
 import { Ticket, Users, ShoppingBag, ArrowRight } from 'lucide-react';
+import { BlurUpImage } from './BlurUpImage';
 
 interface HeroSectionProps {
   onNavigate: (tab: string) => void;
@@ -37,13 +38,16 @@ export function HeroSection({ onNavigate, onOpenTickets }: HeroSectionProps) {
 
   return (
     <section className="relative min-h-[92vh] flex items-center justify-center overflow-hidden bg-black text-white">
-      {/* Stadium Background Image with cinematic emerald atmospheric overlays */}
+      {/* Stadium Background Image with automated blur-up & cinematic emerald atmospheric overlays */}
       <div className="absolute inset-0 z-0">
-        <img
+        <BlurUpImage
           src={CLUB_INFO.stadiumImage}
           alt="St. Simolat Arena Stadium"
+          priority
+          placeholderTone="stadium"
           referrerPolicy="no-referrer"
-          className="w-full h-full object-cover object-center filter brightness-50 scale-105 transform duration-1000"
+          wrapperClassName="w-full h-full"
+          className="w-full h-full object-cover object-center filter brightness-50 scale-105"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/80 to-emerald-950/40 mix-blend-multiply" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-transparent via-black/60 to-black" />
@@ -151,11 +155,14 @@ export function HeroSection({ onNavigate, onOpenTickets }: HeroSectionProps) {
                 
                 {/* Simolat Sporting FC */}
                 <div className="text-center flex-1">
-                  <div className="w-16 h-16 sm:w-20 sm:h-20 mx-auto rounded-full bg-black p-1 border-2 border-emerald-400 shadow-lg flex items-center justify-center">
-                    <img 
-                      src={CLUB_INFO.crestImage} 
-                      alt="Simolat FC" 
+                  <div className="w-16 h-16 sm:w-20 sm:h-20 mx-auto rounded-full bg-black p-1 border-2 border-emerald-400 shadow-lg flex items-center justify-center overflow-hidden">
+                    <BlurUpImage
+                      src={CLUB_INFO.crestImage}
+                      alt="Simolat FC"
+                      priority
+                      placeholderTone="emerald"
                       referrerPolicy="no-referrer"
+                      wrapperClassName="w-full h-full"
                       className="w-full h-full object-contain"
                     />
                   </div>

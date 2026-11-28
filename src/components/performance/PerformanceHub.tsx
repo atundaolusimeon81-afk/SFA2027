@@ -6,6 +6,7 @@ import { RehabTracker } from './RehabTracker';
 import { WorkloadPeriodization } from './WorkloadPeriodization';
 import { LogMedicalModal } from './LogMedicalModal';
 import { InjuryTrendsChart } from './InjuryTrendsChart';
+import { PlayerMovementHeatmap } from './PlayerMovementHeatmap';
 import { 
   Activity, 
   ShieldAlert, 
@@ -21,7 +22,8 @@ import {
   Layers,
   FilePlus,
   RefreshCw,
-  BarChart3
+  BarChart3,
+  Compass
 } from 'lucide-react';
 
 interface PerformanceHubProps {
@@ -29,7 +31,7 @@ interface PerformanceHubProps {
 }
 
 export function PerformanceHub({ onBackToPortal }: PerformanceHubProps) {
-  const [activeTab, setActiveTab] = useState<'overview' | 'trends' | 'bodymap' | 'dossier' | 'rehab' | 'periodization'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'heatmaps' | 'trends' | 'bodymap' | 'dossier' | 'rehab' | 'periodization'>('overview');
   const [selectedPlayerId, setSelectedPlayerId] = useState<string>(SQUAD_PERFORMANCE_DATA[0].playerId);
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -140,6 +142,7 @@ export function PerformanceHub({ onBackToPortal }: PerformanceHubProps) {
           <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-black rounded-2xl border border-emerald-500/30">
             {[
               { id: 'overview', label: 'Squad Matrix', icon: Layers },
+              { id: 'heatmaps', label: 'Match Heatmaps', icon: Compass },
               { id: 'trends', label: 'Injury Trends', icon: BarChart3 },
               { id: 'bodymap', label: 'Anatomy Scanner', icon: Activity },
               { id: 'dossier', label: 'Player Dossier', icon: Zap },
@@ -317,6 +320,9 @@ export function PerformanceHub({ onBackToPortal }: PerformanceHubProps) {
             {/* Last Season Injury Trends Visualization (Recharts) */}
             <InjuryTrendsChart />
 
+            {/* Interactive Match Fixture Player Movement Heatmaps (D3) */}
+            <PlayerMovementHeatmap />
+
             {/* Filter and Search Bar */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-neutral-900/80 p-4 rounded-2xl border border-emerald-500/20">
               <div className="relative flex-1 max-w-md">
@@ -429,7 +435,14 @@ export function PerformanceHub({ onBackToPortal }: PerformanceHubProps) {
           </div>
         )}
 
-        {/* TAB 2: INJURY TRENDS CHART (RECHARTS) */}
+        {/* TAB 2: INTERACTIVE MATCH PLAYER MOVEMENT HEATMAPS (D3) */}
+        {activeTab === 'heatmaps' && (
+          <div className="animate-fade-in">
+            <PlayerMovementHeatmap />
+          </div>
+        )}
+
+        {/* TAB 3: INJURY TRENDS CHART (RECHARTS) */}
         {activeTab === 'trends' && (
           <div className="animate-fade-in">
             <InjuryTrendsChart />

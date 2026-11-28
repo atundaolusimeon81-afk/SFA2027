@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Database Administrator Login | Simolat Football Academy Central Roster</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(160deg, #ecfdf5 0%, #f8fafc 45%, #fefce8 100%);
+      color: #0f172a;
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+    .topbar {
+      background: linear-gradient(135deg, #022c22 0%, #064e3b 65%, #0f172a 100%);
+      border-bottom: 3px solid #facc15;
+      color: #ffffff;
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      box-shadow: 0 10px 26px rgba(2, 44, 34, 0.28);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: inherit;
+    }
+    .crest-badge {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid #facc15;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.15rem;
+      color: #064e3b;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+    .brand-h {
+      font-family: 'Bebas Neue', sans-serif;
+      letter-spacing: 0.06em;
+      font-size: 1.35rem;
+      line-height: 1.05;
+      color: #ffffff;
+    }
+    .brand-h span { color: #facc15; }
+    .brand-sub {
+      font-size: 0.72rem;
+      color: #d1fae5;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      cursor: pointer;
+      border: 1.5px solid transparent;
+      text-decoration: none;
+      font-family: inherit;
+      transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease;
+    }
+    .btn:hover { transform: translateY(-1px); filter: brightness(1.04); }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+    .btn-gold { background: #facc15; color: #052e16; border-color: #eab308; }
+    .btn-emerald { background: #047857; color: #ffffff; border-color: #065f46; }
+    .btn-red { background: #dc2626; color: #ffffff; border-color: #b91c1c; }
+    .btn-outline { background: rgba(255, 255, 255, 0.12); color: #ffffff; border-color: rgba(250, 204, 21, 0.45); }
+    .btn-slate { background: #ffffff; color: #0f172a; border-color: #cbd5e1; }
+    .wrap {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 32px 20px 56px;
+    }
+    .login-card {
+      max-width: 470px;
+      margin: 36px auto;
+      background: #ffffff;
+      border: 2px solid #047857;
+      border-top: 7px solid #facc15;
+      border-radius: 22px;
+      padding: 32px 28px;
+      box-shadow: 0 24px 50px rgba(6, 78, 59, 0.14);
+    }
+    .field { margin-bottom: 16px; }
+    .field label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #065f46;
+      margin-bottom: 6px;
+    }
+    .field input, .field select {
+      width: 100%;
+      padding: 11px 13px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      color: #0f172a;
+      background: #ffffff;
+      outline: none;
+    }
+    .field input:focus, .field select:focus {
+      border-color: #047857;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+    }
+    .password-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .password-wrap input { padding-right: 76px; }
+    .pw-toggle {
+      position: absolute;
+      right: 8px;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+      border-radius: 7px;
+      padding: 5px 10px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .alert {
+      display: none;
+      padding: 11px 14px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      margin-bottom: 16px;
+    }
+    .alert.error { display: block; background: #fef2f2; border: 1.5px solid #ef4444; color: #991b1b; }
+    .alert.success { display: block; background: #ecfdf5; border: 1.5px solid #10b981; color: #065f46; }
+    .console-card {
+      background: #ffffff;
+      border: 2px solid #047857;
+      border-top: 6px solid #facc15;
+      border-radius: 22px;
+      padding: 26px 26px 30px;
+      box-shadow: 0 22px 48px rgba(6, 78, 59, 0.13);
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin: 18px 0;
+    }
+    .kpi-box {
+      border-radius: 12px;
+      padding: 13px 16px;
+      border: 1.5px solid #cbd5e1;
+      background: #f8fafc;
+    }
+    .kpi-label {
+      font-size: 0.68rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #475569;
+    }
+    .kpi-num {
+      font-size: 1.55rem;
+      font-weight: 900;
+      color: #0f172a;
+      margin-top: 2px;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: #f1f5f9;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+      text-align: left;
+    }
+    thead tr {
+      background: linear-gradient(90deg, #064e3b 0%, #0f172a 100%);
+      color: #fef08a;
+      text-transform: uppercase;
+      font-size: 0.71rem;
+      letter-spacing: 0.05em;
+    }
+    th, td { padding: 11px 12px; vertical-align: top; }
+    tbody tr { border-bottom: 1px solid #e2e8f0; }
+    tbody tr:nth-child(even) { background: #f8fafc; }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 44, 34, 0.72);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 1000;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: #ffffff;
+      border: 2px solid #047857;
+      border-top: 6px solid #facc15;
+      border-radius: 18px;
+      max-width: 540px;
+      width: 100%;
+      padding: 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+    }
+    .print-only-banner { display: none; }
+    @media print {
+      @page { size: A4 landscape; margin: 12mm; }
+      body { background: #ffffff !important; }
+      .no-print, .topbar, .toolbar, #adminQuickForm, #adminModalBackdrop { display: none !important; }
+      .wrap { max-width: 100% !important; padding: 0 !important; }
+      .console-card { border: 1.5px solid #047857 !important; box-shadow: none !important; padding: 14px !important; }
+      .print-only-banner {
+        display: flex !important;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 2.5px solid #047857;
+        padding-bottom: 10px;
+        margin-bottom: 14px;
+      }
+      .col-actions { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a href="/" class="brand">
+      <div class="crest-badge">SFA</div>
+      <div>
+        <div class="brand-h">SIMOLAT <span>FOOTBALL ACADEMY</span></div>
+        <div class="brand-sub">Central Registration Database · Administrator Portal</div>
+      </div>
+    </a>
+    <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
+      <a href="/#centralRosterDatabaseContainer" class="btn btn-outline">← Back to Academy Portal</a>
+      <button type="button" id="topSignOutBtn" class="btn btn-gold" style="display: none;" onclick="adminLogout()">Sign Out</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- SECURE ADMINISTRATOR LOGIN GATE -->
+    <section id="adminLoginSection" class="login-card" aria-labelledby="adminLoginHeading">
+      <div style="margin-bottom: 18px;">
+        <span style="display: inline-block; background: #ecfdf5; color: #047857; border: 1px solid #6ee7b7; border-radius: 9999px; font-size: 0.7rem; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; padding: 4px 12px; margin-bottom: 10px;">
+          🔐 Restricted Database Access
+        </span>
+        <h1 id="adminLoginHeading" style="font-family: 'Bebas Neue', sans-serif; font-size: 2rem; letter-spacing: 0.04em; color: #0f172a; line-height: 1.08;">
+          DATABASE ADMINISTRATOR LOGIN
+        </h1>
+        <p style="font-size: 0.85rem; color: #475569; margin-top: 6px; font-weight: 600;">
+          Sign in to manage the unified Regular Registration &amp; Open Tryouts 2027 Central Roster, verify player addresses and phone records, and export official PDF printouts.
+        </p>
+      </div>
+
+      <div id="loginAlert" class="alert" role="alert"></div>
+
+      <form id="adminLoginForm" onsubmit="submitAdminLogin(event)">
+        <div class="field">
+          <label for="adminUsername">Administrator Email / Username *</label>
+          <input type="text" id="adminUsername" name="username" required autocomplete="username" placeholder="admin@simolatfootballacademy.ng" />
+        </div>
+        <div class="field">
+          <label for="adminPassword">Administrator Password *</label>
+          <div class="password-wrap">
+            <input type="password" id="adminPassword" name="password" required autocomplete="current-password" placeholder="Enter administrator password" />
+            <button type="button" class="pw-toggle" onclick="togglePasswordVisibility(this)">Show</button>
+          </div>
+        </div>
+        <button type="submit" id="adminLoginSubmitBtn" class="btn btn-emerald" style="width: 100%; padding: 12px 18px; font-size: 0.88rem;">
+          🔓 Sign In to Central Database
+        </button>
+      </form>
+
+      <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid #e2e8f0; font-size: 0.76rem; color: #64748b; font-weight: 600;">
+        Session authentication uses signed HMAC-SHA256 cookies &amp; rate-limited verification. Configure <code style="background:#f1f5f9;padding:1px 5px;border-radius:4px;">ROSTER_ADMIN_USER</code> and <code style="background:#f1f5f9;padding:1px 5px;border-radius:4px;">ROSTER_ADMIN_PASSWORD</code> in server environment settings.
+      </div>
+    </section>
+
+    <!-- AUTHENTICATED DATABASE ADMINISTRATOR CONSOLE -->
+    <section id="adminConsoleSection" class="console-card" style="display: none;" aria-labelledby="adminConsoleHeading">
+      <div class="print-only-banner">
+        <div>
+          <div style="font-weight: 900; font-size: 1.05rem; color: #064e3b;">SIMOLAT FOOTBALL ACADEMY — CENTRAL REGISTRATION ROSTER</div>
+          <div style="font-size: 0.78rem; color: #475569; font-weight: 700;">Administrator Verified Printout • Regular Registration &amp; Open Tryouts 2027</div>
+        </div>
+        <div id="adminPrintTimestamp" style="font-size: 0.78rem; color: #047857; font-weight: 800;"></div>
+      </div>
+
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; border-bottom: 1.5px solid #e2e8f0; padding-bottom: 16px;">
+        <div>
+          <span style="display: inline-flex; align-items: center; gap: 6px; background: #ecfdf5; color: #047857; border: 1px solid #6ee7b7; border-radius: 9999px; font-size: 0.72rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.07em; padding: 4px 12px; margin-bottom: 8px;">
+            ✅ Authenticated Admin Session: <span id="adminUserLabel">—</span>
+          </span>
+          <h2 id="adminConsoleHeading" style="font-family: 'Bebas Neue', sans-serif; font-size: 1.95rem; color: #0f172a; letter-spacing: 0.03em;">
+            CENTRAL SINGLE DATABASE · UNIFIED REGISTRATION ROSTER
+          </h2>
+          <p style="font-size: 0.85rem; color: #475569; font-weight: 600;">
+            Full Database Control: visible Players Name, Residential Address, Unmasked Telephone, Position Played, Registration Type, inline editing, and Official PDF Printout.
+          </p>
+        </div>
+        <div class="no-print" style="display: flex; flex-wrap: wrap; gap: 10px;">
+          <button type="button" id="adminDownloadRosterPdfBtn" class="btn btn-red" onclick="downloadAdminRosterPDF()">📄 Download Roster PDF Printout</button>
+          <button type="button" id="adminPrintRosterBtn" class="btn btn-gold" onclick="printAdminRoster()">🖨️ Print / Save as PDF</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-box">
+          <div class="kpi-label">Total Unified Roster</div>
+          <div id="adminTotalCount" class="kpi-num">0</div>
+        </div>
+        <div class="kpi-box" style="background: #ecfdf5; border-color: #6ee7b7;">
+          <div class="kpi-label" style="color: #047857;">Regular Registration</div>
+          <div id="adminRegularCount" class="kpi-num" style="color: #064e3b;">0</div>
+        </div>
+        <div class="kpi-box" style="background: #fefce8; border-color: #fde047;">
+          <div class="kpi-label" style="color: #a16207;">Open Tryouts 2027</div>
+          <div id="adminTryoutsCount" class="kpi-num" style="color: #854d0e;">0</div>
+        </div>
+      </div>
+
+      <div class="toolbar no-print">
+        <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+          <button type="button" class="btn btn-emerald admin-filter-btn" data-type="all" onclick="setAdminFilter('all', this)">All Registrations</button>
+          <button type="button" class="btn btn-slate admin-filter-btn" data-type="regular" onclick="setAdminFilter('regular', this)">Regular Registration</button>
+          <button type="button" class="btn btn-slate admin-filter-btn" data-type="tryouts" onclick="setAdminFilter('tryouts', this)">Open Tryouts 2027</button>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+          <input type="search" id="adminRosterSearch" oninput="renderAdminTable()" placeholder="Search name, address, telephone, position..." style="padding: 8px 12px; border-radius: 9px; border: 1.5px solid #94a3b8; font-size: 0.82rem; font-weight: 600; min-width: 240px;" />
+          <button type="button" class="btn btn-emerald" onclick="toggleAdminQuickForm()">+ Add Player Record</button>
+          <button type="button" class="btn btn-slate" onclick="loadAdminRoster()">🔄 Sync</button>
+        </div>
+      </div>
+
+      <div id="consoleAlert" class="alert no-print" role="status"></div>
+
+      <!-- Add Player Form -->
+      <form id="adminQuickForm" class="no-print" onsubmit="submitAdminQuickAdd(event)" style="display: none; background: #f8fafc; border: 1.5px solid #10b981; border-radius: 14px; padding: 18px; margin-bottom: 18px;">
+        <div style="font-size: 0.78rem; font-weight: 900; text-transform: uppercase; color: #064e3b; margin-bottom: 12px;">Add New Player Directly to Central Roster Database</div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px;">
+          <div class="field" style="margin: 0;">
+            <label for="addPlayerName">Players Name *</label>
+            <input type="text" id="addPlayerName" required placeholder="Full Name" />
+          </div>
+          <div class="field" style="margin: 0;">
+            <label for="addAddress">Address *</label>
+            <input type="text" id="addAddress" required placeholder="Street, City, State" />
+          </div>
+          <div class="field" style="margin: 0;">
+            <label for="addTelephone">Telephone *</label>
+            <input type="tel" id="addTelephone" required placeholder="+234 ..." />
+          </div>
+          <div class="field" style="margin: 0;">
+            <label for="addPosition">Position Played *</label>
+            <select id="addPosition" required>
+              <option value="Goalkeeper (GK)">Goalkeeper (GK)</option>
+              <option value="Defender (CB/FB)">Defender (CB / FB)</option>
+              <option value="Midfielder (CDM/CM/CAM)" selected>Midfielder (CDM / CM / CAM)</option>
+              <option value="Winger (LW/RW)">Winger (LW / RW)</option>
+              <option value="Forward / Striker (ST)">Forward / Striker (ST)</option>
+            </select>
+          </div>
+          <div class="field" style="margin: 0;">
+            <label for="addRegType">Registration Type *</label>
+            <select id="addRegType" required>
+              <option value="Regular Registration">Regular Registration</option>
+              <option value="Open Tryouts 2027">Open Tryouts 2027</option>
+            </select>
+          </div>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px;">
+          <button type="button" class="btn btn-slate" onclick="toggleAdminQuickForm(false)">Cancel</button>
+          <button type="submit" id="addSubmitBtn" class="btn btn-emerald">Save Player Record</button>
+        </div>
+      </form>
+
+      <div style="overflow-x: auto; border: 1.5px solid #cbd5e1; border-radius: 12px;">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 52px;">S/N</th>
+              <th>Players Name</th>
+              <th>Address</th>
+              <th>Telephone</th>
+              <th>Position Played</th>
+              <th>Registration Type</th>
+              <th class="col-actions no-print" style="width: 150px;">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="adminRosterBody">
+            <tr>
+              <td colspan="7" style="text-align: center; padding: 22px; color: #64748b; font-weight: 700;">Loading roster records...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Edit Player Modal -->
+  <div id="adminModalBackdrop" class="modal-backdrop no-print" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+    <div class="modal-box">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+        <h3 id="editModalTitle" style="font-family: 'Bebas Neue', sans-serif; font-size: 1.55rem; color: #0f172a;">Edit Player Registration Record</h3>
+        <button type="button" class="btn btn-slate" style="padding: 6px 11px;" onclick="closeEditModal()">✕</button>
+      </div>
+      <form id="editRecordForm" onsubmit="submitEditRecord(event)">
+        <input type="hidden" id="editRefId" />
+        <div class="field">
+          <label for="editPlayerName">Players Name *</label>
+          <input type="text" id="editPlayerName" required />
+        </div>
+        <div class="field">
+          <label for="editAddress">Residential Address *</label>
+          <input type="text" id="editAddress" required />
+        </div>
+        <div class="field">
+          <label for="editTelephone">Telephone *</label>
+          <input type="tel" id="editTelephone" required />
+        </div>
+        <div class="field">
+          <label for="editPosition">Position Played *</label>
+          <input type="text" id="editPosition" required />
+        </div>
+        <div class="field">
+          <label for="editRegType">Registration Type *</label>
+          <select id="editRegType" required>
+            <option value="Regular Registration">Regular Registration</option>
+            <option value="Open Tryouts 2027">Open Tryouts 2027</option>
+          </select>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px;">
+          <button type="button" class="btn btn-slate" onclick="closeEditModal()">Cancel</button>
+          <button type="submit" id="editSaveBtn" class="btn btn-emerald">Update Player Record</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const ADMIN_TOKEN_STORAGE_KEY = 'simolat_roster_admin_token';
+    let adminRecords = [];
+    let adminFilter = 'all';
+
+    function getAdminToken() {
+      try { return sessionStorage.getItem(ADMIN_TOKEN_STORAGE_KEY) || ''; } catch (_) { return ''; }
+    }
+    function setAdminToken(token) {
+      try {
+        if (token) sessionStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, token);
+        else sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+      } catch (_) {}
+    }
+    function authHeaders(extra = {}) {
+      const token = getAdminToken();
+      return token ? { ...extra, Authorization: `Bearer ${token}` } : extra;
+    }
+    function esc(val) {
+      return String(val == null ? '' : val)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+    function showAlert(id, msg, type) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (!msg) { el.className = 'alert'; el.textContent = ''; return; }
+      el.className = `alert ${type}`;
+      el.textContent = msg;
+    }
+    function togglePasswordVisibility(btn) {
+      const input = document.getElementById('adminPassword');
+      if (!input) return;
+      const isHidden = input.type === 'password';
+      input.type = isHidden ? 'text' : 'password';
+      btn.textContent = isHidden ? 'Hide' : 'Show';
+    }
+
+    async function parseJsonResponse(response) {
+      const contentType = (response.headers.get('content-type') || '').toLowerCase();
+      const isJson = contentType.includes('application/json');
+
+      if (!response.ok || !isJson) {
+        const rawText = await response.text();
+        const looksLikeHtml = /^\s*<!doctype|^\s*<html/i.test(rawText) || contentType.includes('text/html');
+        const preview = rawText.trim().slice(0, 600);
+
+        if (!isJson) {
+          throw new Error(
+            `Expected JSON response from ${response.url || 'server'} (HTTP ${response.status}), but received ${
+              looksLikeHtml ? 'HTML' : contentType || 'non-JSON content'
+            }. Raw response: ${preview || '(empty response body)'}`
+          );
+        }
+
+        let structuredError = '';
+        try {
+          const parsed = JSON.parse(rawText);
+          if (parsed && typeof parsed.error === 'string' && parsed.error.trim()) {
+            structuredError = parsed.error.trim();
+          } else if (parsed && typeof parsed.message === 'string' && parsed.message.trim()) {
+            structuredError = parsed.message.trim();
+          }
+        } catch (_) {}
+
+        throw new Error(
+          structuredError ||
+            `Request failed with HTTP ${response.status} ${response.statusText}. Raw response: ${preview || '(empty response body)'}`
+        );
+      }
+
+      return response.json();
+    }
+
+    async function checkSession() {
+      try {
+        const res = await fetch('/api/admin/session', { headers: authHeaders() });
+        const data = await parseJsonResponse(res);
+        if (data.authenticated) {
+          showConsole(data.user || 'Database Administrator');
+          return;
+        }
+      } catch (_) {}
+      setAdminToken('');
+      showLogin();
+    }
+
+    function showLogin() {
+      document.getElementById('adminLoginSection').style.display = 'block';
+      document.getElementById('adminConsoleSection').style.display = 'none';
+      document.getElementById('topSignOutBtn').style.display = 'none';
+    }
+
+    function showConsole(userLabel) {
+      document.getElementById('adminLoginSection').style.display = 'none';
+      document.getElementById('adminConsoleSection').style.display = 'block';
+      document.getElementById('topSignOutBtn').style.display = 'inline-flex';
+      document.getElementById('adminUserLabel').textContent = userLabel;
+      loadAdminRoster();
+    }
+
+    async function submitAdminLogin(e) {
+      e.preventDefault();
+      showAlert('loginAlert', '', '');
+      const btn = document.getElementById('adminLoginSubmitBtn');
+      const username = document.getElementById('adminUsername').value.trim();
+      const password = document.getElementById('adminPassword').value;
+      btn.disabled = true;
+      btn.textContent = 'Verifying credentials...';
+      try {
+        const res = await fetch('/api/admin/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        const data = await parseJsonResponse(res);
+        if (!data.ok) {
+          throw new Error(data.error || 'Authentication failed.');
+        }
+        if (data.token) setAdminToken(data.token);
+        document.getElementById('adminPassword').value = '';
+        showConsole(data.user || username);
+      } catch (err) {
+        showAlert('loginAlert', err instanceof Error ? err.message : 'Unable to sign in.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🔓 Sign In to Central Database';
+      }
+    }
+
+    async function adminLogout() {
+      try { await fetch('/api/admin/logout', { method: 'POST', headers: authHeaders() }); } catch (_) {}
+      setAdminToken('');
+      adminRecords = [];
+      showLogin();
+      showAlert('loginAlert', 'Signed out cleanly from Database Administrator Portal.', 'success');
+    }
+
+    async function loadAdminRoster() {
+      try {
+        const res = await fetch('/api/central-registration-roster', { headers: authHeaders() });
+        const data = await parseJsonResponse(res);
+        if (!data.ok) throw new Error(data.error || 'Failed to load roster.');
+        if (!data.adminAuthenticated) {
+          setAdminToken('');
+          showLogin();
+          showAlert('loginAlert', 'Administrator session expired. Please sign in again.', 'error');
+          return;
+        }
+        adminRecords = Array.isArray(data.records) ? data.records : [];
+        document.getElementById('adminTotalCount').textContent = String(data.totalCount ?? adminRecords.length);
+        document.getElementById('adminRegularCount').textContent = String(data.regularCount ?? 0);
+        document.getElementById('adminTryoutsCount').textContent = String(data.tryoutsCount ?? 0);
+        renderAdminTable();
+      } catch (err) {
+        showAlert('consoleAlert', err instanceof Error ? err.message : 'Error loading database.', 'error');
+      }
+    }
+
+    function setAdminFilter(type, btn) {
+      adminFilter = type;
+      document.querySelectorAll('.admin-filter-btn').forEach((b) => {
+        b.className = b === btn ? 'btn btn-emerald admin-filter-btn' : 'btn btn-slate admin-filter-btn';
+      });
+      renderAdminTable();
+    }
+
+    function getFilteredAdminRecords() {
+      const q = (document.getElementById('adminRosterSearch')?.value || '').trim().toLowerCase();
+      return adminRecords.filter((r) => {
+        if (adminFilter === 'regular' && r.registrationType !== 'Regular Registration') return false;
+        if (adminFilter === 'tryouts' && r.registrationType !== 'Open Tryouts 2027') return false;
+        if (q) {
+          const hay = [r.playerName, r.address, r.telephone, r.positionPlayed, r.registrationType, r.referenceId].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderAdminTable() {
+      const tbody = document.getElementById('adminRosterBody');
+      const list = getFilteredAdminRecords();
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:24px;color:#64748b;font-weight:700;">No player registrations match this filter.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map((r, i) => {
+        const isTryout = r.registrationType === 'Open Tryouts 2027';
+        const pill = isTryout
+          ? 'background:#fef9c3;color:#854d0e;border:1px solid #facc15;'
+          : 'background:#ecfdf5;color:#065f46;border:1px solid #6ee7b7;';
+        return `<tr>
+          <td style="font-weight:900;color:#475569;">${i + 1}</td>
+          <td style="font-weight:800;color:#0f172a;">
+            <div>${esc(r.playerName)}</div>
+            <div style="font-size:0.68rem;color:#64748b;font-weight:700;margin-top:2px;">Ref: ${esc(r.referenceId)}</div>
+          </td>
+          <td style="color:#1e293b;font-weight:600;">${esc(r.address)}</td>
+          <td style="font-weight:700;color:#0f172a;white-space:nowrap;">${esc(r.telephone)}</td>
+          <td style="font-weight:700;color:#047857;">${esc(r.positionPlayed)}</td>
+          <td><span style="display:inline-block;padding:4px 10px;border-radius:7px;font-size:0.72rem;font-weight:900;white-space:nowrap;${pill}">${esc(r.registrationType)}</span></td>
+          <td class="col-actions no-print" style="white-space:nowrap;">
+            <button type="button" class="btn btn-slate" style="padding:5px 10px;font-size:0.72rem;" onclick="openEditModal('${esc(r.referenceId)}')">Edit</button>
+            <button type="button" class="btn btn-red" style="padding:5px 10px;font-size:0.72rem;" onclick="deleteRecord('${esc(r.referenceId)}','${esc(r.playerName)}')">Delete</button>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    function toggleAdminQuickForm(force) {
+      const form = document.getElementById('adminQuickForm');
+      const next = typeof force === 'boolean' ? force : form.style.display === 'none';
+      form.style.display = next ? 'block' : 'none';
+    }
+
+    async function submitAdminQuickAdd(e) {
+      e.preventDefault();
+      const btn = document.getElementById('addSubmitBtn');
+      const payload = {
+        playerName: document.getElementById('addPlayerName').value.trim(),
+        address: document.getElementById('addAddress').value.trim(),
+        telephone: document.getElementById('addTelephone').value.trim(),
+        positionPlayed: document.getElementById('addPosition').value.trim(),
+        registrationType: document.getElementById('addRegType').value.trim()
+      };
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+      try {
+        const res = await fetch('/api/central-registration-roster', {
+          method: 'POST',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify(payload)
+        });
+        const data = await parseJsonResponse(res);
+        if (!data.ok) throw new Error(data.error || 'Could not save record.');
+        e.target.reset();
+        toggleAdminQuickForm(false);
+        showAlert('consoleAlert', `✅ Added ${payload.playerName} to Central Registration Roster.`, 'success');
+        await loadAdminRoster();
+      } catch (err) {
+        showAlert('consoleAlert', err instanceof Error ? err.message : 'Save failed.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Save Player Record';
+      }
+    }
+
+    function openEditModal(refId) {
+      const rec = adminRecords.find((r) => r.referenceId === refId);
+      if (!rec) return;
+      document.getElementById('editRefId').value = rec.referenceId;
+      document.getElementById('editPlayerName').value = rec.playerName || '';
+      document.getElementById('editAddress').value = rec.address || '';
+      document.getElementById('editTelephone').value = rec.telephone || '';
+      document.getElementById('editPosition').value = rec.positionPlayed || '';
+      document.getElementById('editRegType').value = rec.registrationType === 'Open Tryouts 2027' ? 'Open Tryouts 2027' : 'Regular Registration';
+      document.getElementById('adminModalBackdrop').classList.add('open');
+    }
+
+    function closeEditModal() {
+      document.getElementById('adminModalBackdrop').classList.remove('open');
+    }
+
+    async function submitEditRecord(e) {
+      e.preventDefault();
+      const refId = document.getElementById('editRefId').value;
+      const btn = document.getElementById('editSaveBtn');
+      const payload = {
+        playerName: document.getElementById('editPlayerName').value.trim(),
+        address: document.getElementById('editAddress').value.trim(),
+        telephone: document.getElementById('editTelephone').value.trim(),
+        positionPlayed: document.getElementById('editPosition').value.trim(),
+        registrationType: document.getElementById('editRegType').value.trim()
+      };
+      btn.disabled = true;
+      btn.textContent = 'Updating...';
+      try {
+        const res = await fetch(`/api/central-registration-roster/${encodeURIComponent(refId)}`, {
+          method: 'PATCH',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify(payload)
+        });
+        const data = await parseJsonResponse(res);
+        if (!data.ok) throw new Error(data.error || 'Could not update record.');
+        closeEditModal();
+        showAlert('consoleAlert', `✅ Updated ${payload.playerName} (${refId}).`, 'success');
+        await loadAdminRoster();
+      } catch (err) {
+        showAlert('consoleAlert', err instanceof Error ? err.message : 'Update failed.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Update Player Record';
+      }
+    }
+
+    async function deleteRecord(refId, playerName) {
+      try {
+        const res = await fetch(`/api/central-registration-roster/${encodeURIComponent(refId)}`, {
+          method: 'DELETE',
+          headers: authHeaders()
+        });
+        const data = await parseJsonResponse(res);
+        if (!data.ok) {
+          showAlert('consoleAlert', data.error || 'Could not delete record.', 'error');
+          return;
+        }
+        showAlert('consoleAlert', `🗑️ Removed ${playerName} (${refId}) from Central Roster.`, 'success');
+        await loadAdminRoster();
+      } catch (err) {
+        showAlert('consoleAlert', err instanceof Error ? err.message : 'Delete failed.', 'error');
+      }
+    }
+
+    function printAdminRoster() {
+      document.getElementById('adminPrintTimestamp').textContent = `Printed: ${new Date().toLocaleString('en-GB')}`;
+      window.print();
+    }
+
+    function loadJsPdf() {
+      if (window.jspdf && window.jspdf.jsPDF) return Promise.resolve();
+      return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js';
+        s.onload = () => resolve();
+        s.onerror = () => reject(new Error('Failed to load PDF library'));
+        document.head.appendChild(s);
+      });
+    }
+
+    async function downloadAdminRosterPDF() {
+      const records = getFilteredAdminRecords();
+      if (!records.length) {
+        showAlert('consoleAlert', 'No records match the active filter for PDF printout.', 'error');
+        return;
+      }
+      const btn = document.getElementById('adminDownloadRosterPdfBtn');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '⏳ Generating PDF Printout...';
+      }
+      showAlert('consoleAlert', `⏳ Preparing Roster PDF Printout for ${records.length} player(s)...`, 'success');
+      try {
+        await loadJsPdf();
+      } catch (_) {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '📄 Download Roster PDF Printout';
+        }
+        showAlert('consoleAlert', 'Opening browser Print / Save as PDF dialog for official roster printout.', 'success');
+        printAdminRoster();
+        return;
+      }
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+      const pageW = doc.internal.pageSize.getWidth();
+      const pageH = doc.internal.pageSize.getHeight();
+      const margin = 12;
+
+      const drawHeader = () => {
+        doc.setFillColor(4, 120, 87);
+        doc.rect(0, 0, pageW, 25, 'F');
+        doc.setFillColor(250, 204, 21);
+        doc.rect(0, 25, pageW, 2, 'F');
+        doc.setTextColor(250, 204, 21);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(14);
+        doc.text('SIMOLAT FOOTBALL ACADEMY — CENTRAL REGISTRATION ROSTER (ADMIN PRINTOUT)', margin, 11);
+        doc.setTextColor(255, 255, 255);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.5);
+        doc.text(`Authorized Database Printout  •  Total Rows: ${records.length}`, margin, 18.5);
+        doc.text(`Generated: ${new Date().toLocaleDateString('en-GB')}`, pageW - margin, 18.5, { align: 'right' });
+      };
+
+      const cols = [
+        { title: 'S/N', width: 12 },
+        { title: 'Players Name', width: 54 },
+        { title: 'Address', width: 78 },
+        { title: 'Telephone', width: 38 },
+        { title: 'Position Played', width: 47 },
+        { title: 'Registration Type', width: 44 }
+      ];
+
+      const drawTableHeader = (yPos) => {
+        doc.setFillColor(15, 23, 42);
+        doc.rect(margin, yPos, pageW - margin * 2, 9, 'F');
+        doc.setTextColor(254, 240, 138);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        let x = margin;
+        cols.forEach((c) => {
+          doc.text(c.title, x + 2.5, yPos + 6);
+          x += c.width;
+        });
+        return yPos + 9;
+      };
+
+      drawHeader();
+      let y = drawTableHeader(32);
+
+      records.forEach((rec, index) => {
+        const cellValues = [
+          String(index + 1),
+          String(rec.playerName || '—'),
+          String(rec.address || '—'),
+          String(rec.telephone || '—'),
+          String(rec.positionPlayed || '—'),
+          String(rec.registrationType || 'Regular Registration')
+        ];
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.5);
+        const wrappedCells = cellValues.map((val, ci) => doc.splitTextToSize(val, cols[ci].width - 4.5));
+        const maxLines = Math.max(...wrappedCells.map((lines) => lines.length));
+        const rowH = Math.max(8, maxLines * 4.2 + 3.5);
+
+        if (y + rowH > pageH - 14) {
+          doc.addPage();
+          drawHeader();
+          y = drawTableHeader(32);
+        }
+
+        doc.setFillColor(index % 2 === 0 ? 255 : 248, index % 2 === 0 ? 255 : 250, index % 2 === 0 ? 255 : 252);
+        doc.setDrawColor(203, 213, 225);
+        doc.rect(margin, y, pageW - margin * 2, rowH, 'FD');
+
+        let x = margin;
+        wrappedCells.forEach((lines, ci) => {
+          doc.setFont('helvetica', ci === 1 || ci === 5 ? 'bold' : 'normal');
+          if (ci === 4) doc.setTextColor(4, 120, 87);
+          else if (ci === 5) doc.setTextColor(rec.registrationType === 'Open Tryouts 2027' ? 161 : 6, rec.registrationType === 'Open Tryouts 2027' ? 98 : 95, rec.registrationType === 'Open Tryouts 2027' ? 7 : 70);
+          else doc.setTextColor(15, 23, 42);
+          doc.text(lines, x + 2.2, y + 5.2);
+          if (ci > 0) {
+            doc.setDrawColor(226, 232, 240);
+            doc.line(x, y, x, y + rowH);
+          }
+          x += cols[ci].width;
+        });
+
+        y += rowH;
+      });
+
+      const pageCount = doc.internal.getNumberOfPages();
+      for (let p = 1; p <= pageCount; p++) {
+        doc.setPage(p);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
+        doc.setTextColor(100, 116, 139);
+        doc.text('Simolat Football Academy • Database Administrator Official Printout', margin, pageH - 6);
+        doc.text(`Page ${p} of ${pageCount}`, pageW - margin, pageH - 6, { align: 'right' });
+      }
+      doc.save('Simolat_Central_Roster_Admin_Printout.pdf');
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = '📄 Download Roster PDF Printout';
+      }
+      showAlert('consoleAlert', `📄 Downloaded Roster PDF Printout (${records.length} player${records.length === 1 ? '' : 's'})!`, 'success');
+    }
+
+    window.addEventListener('DOMContentLoaded', checkSession);
+  </script>
+</body>
+</html>

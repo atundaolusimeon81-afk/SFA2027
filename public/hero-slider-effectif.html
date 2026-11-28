@@ -837,19 +837,43 @@
           if (existing) {
             if (window.jspdf && window.jspdf.jsPDF) {
               resolve();
-            } else {
-              existing.addEventListener("load", () => resolve(), { once: true });
-              existing.addEventListener("error", () => reject(new Error("Script load failed")), { once: true });
+              return;
             }
-            return;
           }
           const s = document.createElement("script");
           s.src = src;
           s.async = true;
           s.onload = () => resolve();
-          s.onerror = () => reject(new Error("Script load failed"));
+          s.onerror = () => {
+            s.remove();
+            reject(new Error("Script load failed"));
+          };
           document.head.appendChild(s);
         });
+      }
+
+      async function ensureJsPDF() {
+        if (window.jspdf && window.jspdf.jsPDF) return window.jspdf.jsPDF;
+        const cdns = [
+          "https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js",
+          "https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js",
+          "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"
+        ];
+        for (const url of cdns) {
+          try {
+            await loadScriptOnce(url);
+            if (window.jspdf && window.jspdf.jsPDF) return window.jspdf.jsPDF;
+          } catch (_) {}
+        }
+        return null;
+      }
+
+      function getPosGroup(p) {
+        const pos = String((p && p.position) || "");
+        if (/\(GK\)/i.test(pos)) return "GK";
+        if (/\((CB|RB|LB|WB|RWB|LWB)\)/i.test(pos)) return "DEF";
+        if (/\((CDM|CM|CAM|LM|RM)\)/i.test(pos)) return "MID";
+        return "FWD";
       }
 
       async function exportSquadRosterPDF() {
@@ -857,130 +881,208 @@
         btnExportPdf.disabled = true;
         if (btnExportPdfLabel) btnExportPdfLabel.textContent = "Generating PDF...";
         try {
-          if (!window.jspdf || !window.jspdf.jsPDF) {
-            await loadScriptOnce("https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js");
-          }
-          if (!window.jspdf || !window.jspdf.jsPDF) {
+          const jsPDF = await ensureJsPDF();
+          if (!jsPDF) {
             throw new Error("jsPDF unavailable");
           }
-          const { jsPDF } = window.jspdf;
           const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
           const pageW = doc.internal.pageSize.getWidth();
+          const pageH = doc.internal.pageSize.getHeight();
           const margin = 12;
           const contentW = pageW - margin * 2;
 
-          doc.setFillColor(10, 10, 10);
-          doc.rect(0, 0, pageW, 30, "F");
-          doc.setFillColor(212, 175, 55);
-          doc.rect(0, 30, pageW, 2, "F");
+          const CLUB_EMERALD_DEEP = [2, 44, 34];
+          const CLUB_EMERALD_DARK = [6, 78, 59];
+          const CLUB_EMERALD = [4, 120, 87];
+          const CLUB_EMERALD_MINT = [240, 253, 244];
+          const CLUB_EMERALD_SOFT = [209, 250, 229];
+          const CLUB_GOLD = [250, 204, 21];
+          const CLUB_GOLD_METALLIC = [212, 175, 55];
+          const CLUB_GOLD_DEEP = [161, 98, 7];
+          const CLUB_INK = [15, 23, 42];
+          const CLUB_MUTED = [71, 85, 105];
 
-          doc.setTextColor(212, 175, 55);
+          const fullSquad = SIMOLAT_SQUAD.slice().sort((a, b) => Number(a.number) - Number(b.number));
+
+          doc.setFillColor(...CLUB_EMERALD_DEEP);
+          doc.rect(0, 0, pageW, 34, "F");
+          doc.setFillColor(...CLUB_EMERALD_DARK);
+          doc.rect(0, 24, pageW, 10, "F");
+          doc.setFillColor(...CLUB_GOLD_METALLIC);
+          doc.rect(0, 34, pageW, 2.2, "F");
+
+          const shieldX = pageW - margin - 26;
+          doc.setFillColor(...CLUB_EMERALD);
+          doc.setDrawColor(...CLUB_GOLD);
+          doc.setLineWidth(0.75);
+          doc.roundedRect(shieldX, 6, 26, 22, 3.2, 3.2, "FD");
+          doc.setTextColor(...CLUB_GOLD);
           doc.setFont("helvetica", "bold");
-          doc.setFontSize(16);
-          doc.text("SIMOLAT FOOTBALL ACADEMY", margin, 13);
-
-          doc.setTextColor(0, 255, 102);
           doc.setFontSize(9.5);
-          doc.text("OFFICIAL FIRST TEAM ROSTER · 23 PLAYERS", margin, 20);
+          doc.text("SFA", shieldX + 13, 13.5, { align: "center" });
+          doc.setTextColor(255, 255, 255);
+          doc.setFontSize(6.5);
+          doc.text("THE LIONS", shieldX + 13, 18.8, { align: "center" });
+          doc.setTextColor(...CLUB_EMERALD_SOFT);
+          doc.setFontSize(6.2);
+          doc.text(`${fullSquad.length} PLAYERS`, shieldX + 13, 24.2, { align: "center" });
 
-          doc.setTextColor(203, 213, 225);
-          doc.setFont("helvetica", "normal");
-          doc.setFontSize(8);
-          doc.text(`Ikoyi Lagos & Isokun Ilesha • Generated ${new Date().toLocaleDateString("en-GB")}`, margin, 26);
-
-          const gkCount = SIMOLAT_SQUAD.filter((p) => p.position.includes("(GK)")).length;
-          const defCount = SIMOLAT_SQUAD.filter((p) => /\((CB|RB|LB)\)/.test(p.position)).length;
-          const midCount = SIMOLAT_SQUAD.filter((p) => /\((CDM|CM|CAM)\)/.test(p.position)).length;
-          const fwdCount = SIMOLAT_SQUAD.length - gkCount - defCount - midCount;
-
-          let y = 38;
-          doc.setFillColor(236, 253, 245);
-          doc.setDrawColor(16, 185, 129);
-          doc.roundedRect(margin, y, contentW, 10, 2, 2, "FD");
-          doc.setTextColor(6, 95, 70);
+          doc.setTextColor(255, 255, 255);
           doc.setFont("helvetica", "bold");
-          doc.setFontSize(8.5);
-          doc.text(`SQUAD DEPTH: ${SIMOLAT_SQUAD.length} PLAYERS   |   GK: ${gkCount}   ·   DEF: ${defCount}   ·   MID: ${midCount}   ·   FWD / WNG: ${fwdCount}`, margin + 4, y + 6.5);
+          doc.setFontSize(17.5);
+          doc.text("SIMOLAT FOOTBALL ACADEMY", margin, 13.5);
 
-          y += 15;
+          doc.setTextColor(...CLUB_GOLD);
+          doc.setFontSize(10);
+          doc.text("OFFICIAL FIRST TEAM SQUAD ROSTER · 23 PLAYERS", margin, 20.5);
+
+          doc.setTextColor(...CLUB_EMERALD_SOFT);
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(7.8);
+          doc.text(`Ikoyi SW, Lagos & Isokun Ilesha, Osun State  •  Issued ${new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}`, margin, 29.2);
+
+          const gkCount = fullSquad.filter((p) => getPosGroup(p) === "GK").length;
+          const defCount = fullSquad.filter((p) => getPosGroup(p) === "DEF").length;
+          const midCount = fullSquad.filter((p) => getPosGroup(p) === "MID").length;
+          const fwdCount = fullSquad.filter((p) => getPosGroup(p) === "FWD").length;
+          const avgAge = (fullSquad.reduce((s, p) => s + Number(p.age || 0), 0) / fullSquad.length).toFixed(1);
+          const avgPace = Math.round(fullSquad.reduce((s, p) => s + Number(p.stats.pace || 0), 0) / fullSquad.length);
+
+          let y = 40.5;
+          doc.setFillColor(...CLUB_EMERALD_MINT);
+          doc.setDrawColor(...CLUB_EMERALD);
+          doc.setLineWidth(0.45);
+          doc.roundedRect(margin, y, contentW, 12.5, 2.2, 2.2, "FD");
+          doc.setFillColor(...CLUB_GOLD_METALLIC);
+          doc.rect(margin, y, 2.4, 12.5, "F");
+
+          doc.setTextColor(...CLUB_EMERALD_DARK);
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(8.2);
+          doc.text(`SQUAD DEPTH: ${fullSquad.length} PLAYERS   |   GK: ${gkCount}   •   DEF: ${defCount}   •   MID: ${midCount}   •   FWD: ${fwdCount}   |   AVG AGE: ${avgAge} YRS  •  AVG PACE: ${avgPace}`, margin + 5.5, y + 7.5);
+
+          y += 16.5;
           const colX = {
-            idx: margin + 2,
-            no: margin + 10,
-            name: margin + 23,
-            pos: margin + 68,
-            age: margin + 114,
-            foot: margin + 125,
-            nat: margin + 141,
-            pace: margin + 164,
-            drib: margin + 174,
-            shot: margin + 183
+            idx: margin + 2.5,
+            no: margin + 10.5,
+            unit: margin + 21.5,
+            name: margin + 33.5,
+            pos: margin + 74,
+            age: margin + 123,
+            foot: margin + 132,
+            nat: margin + 145.5,
+            pace: margin + 170.5,
+            drib: margin + 177.5,
+            shot: margin + 184.2
           };
 
           const drawTableHeader = (topY) => {
-            doc.setFillColor(15, 23, 42);
-            doc.rect(margin, topY, contentW, 8, "F");
-            doc.setTextColor(250, 204, 21);
+            doc.setFillColor(...CLUB_EMERALD);
+            doc.rect(margin, topY, contentW, 8.5, "F");
+            doc.setFillColor(...CLUB_GOLD);
+            doc.rect(margin, topY + 8.5, contentW, 0.85, "F");
+            doc.setTextColor(...CLUB_GOLD);
             doc.setFont("helvetica", "bold");
-            doc.setFontSize(7.5);
-            doc.text("#", colX.idx, topY + 5.4);
-            doc.text("SHIRT", colX.no, topY + 5.4);
-            doc.text("PLAYER NAME", colX.name, topY + 5.4);
-            doc.text("POSITION", colX.pos, topY + 5.4);
-            doc.text("AGE", colX.age, topY + 5.4);
-            doc.text("FOOT", colX.foot, topY + 5.4);
-            doc.text("NATION", colX.nat, topY + 5.4);
-            doc.text("PAC", colX.pace, topY + 5.4);
-            doc.text("DRI", colX.drib, topY + 5.4);
-            doc.text("SHO", colX.shot, topY + 5.4);
-            return topY + 8;
+            doc.setFontSize(7.2);
+            doc.text("#", colX.idx, topY + 5.8);
+            doc.text("NO.", colX.no, topY + 5.8);
+            doc.text("UNIT", colX.unit, topY + 5.8);
+            doc.text("PLAYER NAME", colX.name, topY + 5.8);
+            doc.text("POSITION", colX.pos, topY + 5.8);
+            doc.text("AGE", colX.age, topY + 5.8, { align: "center" });
+            doc.text("FOOT", colX.foot, topY + 5.8);
+            doc.text("NATION", colX.nat, topY + 5.8);
+            doc.text("PAC", colX.pace, topY + 5.8, { align: "right" });
+            doc.text("DRI", colX.drib, topY + 5.8, { align: "right" });
+            doc.text("SHO", colX.shot, topY + 5.8, { align: "right" });
+            return topY + 9.35;
+          };
+
+          const unitColors = {
+            GK: { fill: [254, 249, 195], text: [133, 77, 14] },
+            DEF: { fill: [219, 234, 254], text: [30, 64, 175] },
+            MID: { fill: [209, 250, 229], text: [6, 95, 70] },
+            FWD: { fill: [254, 226, 226], text: [153, 27, 27] }
           };
 
           y = drawTableHeader(y);
-          const rowH = 8.8;
+          const rowH = 8.4;
 
-          SIMOLAT_SQUAD.forEach((p, i) => {
-            if (y + rowH > 280) {
+          fullSquad.forEach((p, i) => {
+            if (y + rowH > pageH - 17) {
               doc.addPage();
-              y = drawTableHeader(14);
+              doc.setFillColor(...CLUB_EMERALD_DEEP);
+              doc.rect(0, 0, pageW, 10, "F");
+              doc.setFillColor(...CLUB_GOLD_METALLIC);
+              doc.rect(0, 10, pageW, 1.2, "F");
+              y = drawTableHeader(15);
             }
-            doc.setFillColor(i % 2 === 0 ? 248 : 255, i % 2 === 0 ? 250 : 255, i % 2 === 0 ? 252 : 255);
-            doc.setDrawColor(226, 232, 240);
+            if (i % 2 === 0) doc.setFillColor(...CLUB_EMERALD_MINT);
+            else doc.setFillColor(255, 255, 255);
+            doc.setDrawColor(...CLUB_EMERALD_SOFT);
+            doc.setLineWidth(0.25);
             doc.rect(margin, y, contentW, rowH, "FD");
 
-            doc.setTextColor(100, 116, 139);
+            doc.setTextColor(...CLUB_MUTED);
             doc.setFont("helvetica", "normal");
-            doc.setFontSize(7.8);
-            doc.text(String(i + 1).padStart(2, "0"), colX.idx, y + 6);
+            doc.setFontSize(7.5);
+            doc.text(String(i + 1).padStart(2, "0"), colX.idx, y + 5.6);
 
-            doc.setTextColor(4, 120, 87);
+            doc.setTextColor(...CLUB_EMERALD_DARK);
             doc.setFont("helvetica", "bold");
-            doc.text(`#${p.number}`, colX.no, y + 6);
+            doc.setFontSize(7.8);
+            doc.text(`#${p.number}`, colX.no, y + 5.6);
 
-            doc.setTextColor(15, 23, 42);
-            doc.text(`${p.firstName} ${p.lastName}`, colX.name, y + 6);
+            const unit = getPosGroup(p);
+            const uc = unitColors[unit] || unitColors.FWD;
+            doc.setFillColor(...uc.fill);
+            doc.roundedRect(colX.unit, y + 1.8, 9.5, 4.7, 1.1, 1.1, "F");
+            doc.setTextColor(...uc.text);
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(6.4);
+            doc.text(unit, colX.unit + 4.75, y + 5.1, { align: "center" });
+
+            doc.setTextColor(...CLUB_INK);
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(7.7);
+            doc.text(`${p.firstName} ${p.lastName}`, colX.name, y + 5.6);
 
             doc.setTextColor(51, 65, 85);
             doc.setFont("helvetica", "normal");
-            doc.text(p.position, colX.pos, y + 6);
-            doc.text(String(p.age), colX.age, y + 6);
-            doc.text(p.preferredFoot, colX.foot, y + 6);
-            doc.text(p.nationality, colX.nat, y + 6);
+            doc.setFontSize(7.3);
+            doc.text(p.position, colX.pos, y + 5.6);
+            doc.text(String(p.age), colX.age, y + 5.6, { align: "center" });
+            doc.text(p.preferredFoot, colX.foot, y + 5.6);
+            doc.text(p.nationality, colX.nat, y + 5.6);
 
             doc.setFont("helvetica", "bold");
-            doc.setTextColor(5, 150, 105);
-            doc.text(String(p.stats.pace), colX.pace, y + 6);
-            doc.setTextColor(180, 83, 9);
-            doc.text(String(p.stats.dribbling), colX.drib, y + 6);
-            doc.setTextColor(15, 23, 42);
-            doc.text(String(p.stats.shooting), colX.shot, y + 6);
+            doc.setFontSize(7.6);
+            doc.setTextColor(...CLUB_EMERALD);
+            doc.text(String(p.stats.pace), colX.pace, y + 5.6, { align: "right" });
+            doc.setTextColor(...CLUB_GOLD_DEEP);
+            doc.text(String(p.stats.dribbling), colX.drib, y + 5.6, { align: "right" });
+            doc.setTextColor(...CLUB_EMERALD_DARK);
+            doc.text(String(p.stats.shooting), colX.shot, y + 5.6, { align: "right" });
 
             y += rowH;
           });
 
-          doc.setFont("helvetica", "normal");
-          doc.setFontSize(7.5);
-          doc.setTextColor(100, 116, 139);
-          doc.text("Simolat Football Academy • Official First Team Roster (23 Players) • admissions@simolatfootballacademy.ng", margin, 288);
+          const totalPages = doc.getNumberOfPages();
+          for (let pg = 1; pg <= totalPages; pg++) {
+            doc.setPage(pg);
+            doc.setDrawColor(...CLUB_EMERALD);
+            doc.setLineWidth(0.5);
+            doc.line(margin, pageH - 13, pageW - margin, pageH - 13);
+            doc.setFillColor(...CLUB_GOLD_METALLIC);
+            doc.rect(margin, pageH - 13, 18, 0.7, "F");
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(7.3);
+            doc.setTextColor(...CLUB_EMERALD_DARK);
+            doc.text("SIMOLAT FOOTBALL ACADEMY • OFFICIAL 23-PLAYER FIRST TEAM ROSTER", margin, pageH - 8.2);
+            doc.setFont("helvetica", "normal");
+            doc.setTextColor(...CLUB_MUTED);
+            doc.text(`registrations@simolatfootballacademy.ng  •  Page ${pg} of ${totalPages}`, pageW - margin, pageH - 8.2, { align: "right" });
+          }
 
           doc.save("Simolat_First_Team_23_Player_Roster.pdf");
           if (btnExportPdfLabel) {

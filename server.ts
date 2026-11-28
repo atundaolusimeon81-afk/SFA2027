@@ -1,4 +1,6 @@
 import 'dotenv/config';
+import crypto from 'crypto';
+import dns from 'dns';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -13,9 +15,95 @@ const PORT = Number(process.env.PORT) || 3000;
 const DB_FILE = path.join(__dirname, 'data', 'academy_table.json');
 const REGISTRATIONS_FILE = path.join(__dirname, 'data', 'academy_registrations.json');
 const TRYOUT_REGISTRATIONS_FILE = path.join(__dirname, 'data', 'tryout_registrations.json');
+const CENTRAL_ROSTER_FILE = path.join(__dirname, 'data', 'central_registration_roster.json');
 const ORDERS_FILE = path.join(__dirname, 'data', 'academy_orders.json');
-const ADMISSIONS_RECIPIENT = process.env.ADMISSIONS_EMAIL || 'admissions@simolatfootballacademy.ng';
-const TRYOUTS_RECIPIENT = process.env.TRYOUTS_EMAIL || 'tryouts@simolatfootballacademy.ng';
+const ADMISSIONS_RECIPIENT =
+  process.env.ADMISSIONS_EMAIL && process.env.ADMISSIONS_EMAIL.trim() !== 'admissions@simolatfootballacademy.ng'
+    ? process.env.ADMISSIONS_EMAIL
+    : 'registrations@simolatfootballacademy.ng, info.simolatfa@gmail.com';
+const TRYOUTS_RECIPIENT =
+  process.env.TRYOUTS_EMAIL && process.env.TRYOUTS_EMAIL.trim() !== 'tryouts@simolatfootballacademy.ng'
+    ? process.env.TRYOUTS_EMAIL
+    : 'tryouts@simolatfootballacademy.ng, info.simolatfa@gmail.com';
+const ROSTER_ADMIN_USER = (process.env.ROSTER_ADMIN_USER || 'admin@simolatfootballacademy.ng').trim().toLowerCase();
+const ROSTER_ADMIN_PASSWORD = (process.env.ROSTER_ADMIN_PASSWORD || 'SimolatAdmin!2027').trim();
+const SESSION_SECRET = (process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex')).trim();
+const ADMIN_COOKIE_NAME = 'simolat_admin_session';
+const ADMIN_SESSION_TTL_MS = 1000 * 60 * 60 * 8;
+const adminLoginAttempts = new Map<string, { count: number; resetAt: number }>();
+
+function safeTimingEqual(a: string, b: string): boolean {
+  const hashA = crypto.createHash('sha256').update(a).digest();
+  const hashB = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
+interface AdminSessionPayload {
+  user: string;
+  role: 'roster_admin';
+  exp: number;
+}
+
+function signAdminSessionToken(user: string): { token: string; exp: number } {
+  const exp = Date.now() + ADMIN_SESSION_TTL_MS;
+  const payloadB64 = Buffer.from(JSON.stringify({ user, role: 'roster_admin', exp }), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payloadB64).digest('base64url');
+  return { token: `${payloadB64}.${sig}`, exp };
+}
+
+function verifyAdminSessionToken(token: string | undefined | null): AdminSessionPayload | null {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [payloadB64, sig] = parts;
+  const expectedSig = crypto.createHmac('sha256', SESSION_SECRET).update(payloadB64).digest('base64url');
+  if (!safeTimingEqual(sig, expectedSig)) return null;
+  try {
+    const decoded = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8')) as AdminSessionPayload;
+    if (!decoded || decoded.role !== 'roster_admin' || typeof decoded.exp !== 'number' || decoded.exp < Date.now()) {
+      return null;
+    }
+    return decoded;
+  } catch {
+    return null;
+  }
+}
+
+function extractAdminToken(req: express.Request): string | null {
+  const authHeader = req.headers.authorization;
+  if (typeof authHeader === 'string' && authHeader.toLowerCase().startsWith('bearer ')) {
+    const bearer = authHeader.slice(7).trim();
+    if (bearer) return bearer;
+  }
+  const cookieHeader = req.headers.cookie;
+  if (typeof cookieHeader === 'string' && cookieHeader.trim()) {
+    for (const part of cookieHeader.split(';')) {
+      const eq = part.indexOf('=');
+      if (eq === -1) continue;
+      const k = part.slice(0, eq).trim();
+      const v = part.slice(eq + 1).trim();
+      if (k === ADMIN_COOKIE_NAME && v) {
+        try {
+          return decodeURIComponent(v);
+        } catch {
+          return v;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function getAuthenticatedAdmin(req: express.Request): AdminSessionPayload | null {
+  return verifyAdminSessionToken(extractAdminToken(req));
+}
+
+function maskTelephonePublic(phone: string): string {
+  const clean = String(phone || '').trim();
+  if (!clean || clean === 'Not Provided') return 'Not Provided';
+  if (clean.length <= 6) return '••••••';
+  return `${clean.slice(0, 4)}••••${clean.slice(-4)}`;
+}
 
 interface Team {
   id: string;
@@ -52,12 +140,26 @@ interface AcademyRegistrationRecord {
   position: string;
   phoneNumber: string;
   email: string;
+  address?: string;
   recipient: string;
   category?: string;
   notes?: string;
   submittedAt: string;
   emailSent: boolean;
   messageId?: string;
+}
+
+interface CentralRosterRecord {
+  referenceId: string;
+  playerName: string;
+  address: string;
+  telephone: string;
+  positionPlayed: string;
+  registrationType: 'Regular Registration' | 'Open Tryouts 2027';
+  category?: string;
+  ageOrGroup?: string;
+  email?: string;
+  submittedAt: string;
 }
 
 function escapeHtml(value: string): string {
@@ -70,27 +172,127 @@ function escapeHtml(value: string): string {
 }
 
 function isSmtpConfigured(): boolean {
-  return Boolean(
-    process.env.SMTP_URL ||
-      (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS)
+  const url = (process.env.SMTP_URL || '').trim();
+  const host = (process.env.SMTP_HOST || '').trim();
+  const user = (process.env.SMTP_USER || '').trim();
+  const pass = (process.env.SMTP_PASS || '').trim();
+  return Boolean(url || (host && user && pass));
+}
+
+async function resolveIpv4Host(hostname: string): Promise<string> {
+  const cleanHost = hostname.trim();
+  if (!cleanHost || /^\d{1,3}(\.\d{1,3}){3}$/.test(cleanHost)) {
+    return cleanHost;
+  }
+  try {
+    const result = await dns.promises.lookup(cleanHost, { family: 4 });
+    return result?.address || cleanHost;
+  } catch {
+    return cleanHost;
+  }
+}
+
+function isRetryableSmtpError(err: unknown): boolean {
+  const code = String((err as { code?: string })?.code || '').toUpperCase();
+  const msg = String((err as Error)?.message || '').toLowerCase();
+  return (
+    code === 'ETIMEDOUT' ||
+    code === 'ESOCKET' ||
+    code === 'ECONNECTION' ||
+    code === 'ECONNREFUSED' ||
+    code === 'EHOSTUNREACH' ||
+    code === 'ENETUNREACH' ||
+    msg.includes('timeout') ||
+    msg.includes('connect')
   );
 }
 
-function createMailTransporter() {
-  if (process.env.SMTP_URL) {
-    return nodemailer.createTransport(process.env.SMTP_URL);
-  }
-  const port = Number(process.env.SMTP_PORT || 587);
-  const secure = process.env.SMTP_SECURE === 'true' || port === 465;
-  return nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port,
-    secure,
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS
+interface MailDispatchInput {
+  from: string;
+  to: string;
+  replyTo?: string;
+  subject: string;
+  text: string;
+  html: string;
+}
+
+async function sendMailResilient(
+  mail: MailDispatchInput,
+  contextLabel: string
+): Promise<{ sent: boolean; messageId?: string; reason?: string }> {
+  const timeoutOpts = {
+    connectionTimeout: 6500,
+    greetingTimeout: 6500,
+    socketTimeout: 10000,
+    dnsTimeout: 4000
+  };
+
+  let host = (process.env.SMTP_HOST || '').trim();
+  let user = (process.env.SMTP_USER || '').trim();
+  let pass = (process.env.SMTP_PASS || '').trim();
+  let primaryPort = Number(process.env.SMTP_PORT || 587);
+  let primarySecure = process.env.SMTP_SECURE === 'true' || primaryPort === 465;
+
+  const smtpUrl = (process.env.SMTP_URL || '').trim();
+  if (smtpUrl) {
+    try {
+      const parsed = new URL(smtpUrl);
+      host = parsed.hostname;
+      primarySecure = parsed.protocol === 'smtps:' || parsed.port === '465';
+      primaryPort = parsed.port ? Number(parsed.port) : primarySecure ? 465 : 587;
+      if (parsed.username) user = decodeURIComponent(parsed.username);
+      if (parsed.password) pass = decodeURIComponent(parsed.password);
+    } catch {
+      const transporter = nodemailer.createTransport(smtpUrl);
+      try {
+        const info = await transporter.sendMail(mail);
+        return { sent: true, messageId: info.messageId };
+      } catch (err) {
+        const reason = err instanceof Error ? err.message : 'SMTP URL delivery failed';
+        console.warn(`${contextLabel} SMTP fallback (${reason}); persisted locally for mailto delivery.`);
+        return { sent: false, reason };
+      } finally {
+        transporter.close();
+      }
     }
-  });
+  }
+
+  const connectHost = await resolveIpv4Host(host);
+  const attempts: Array<{ port: number; secure: boolean }> = [{ port: primaryPort, secure: primarySecure }];
+  if (primaryPort === 587) {
+    attempts.push({ port: 465, secure: true });
+  } else if (primaryPort === 465) {
+    attempts.push({ port: 587, secure: false });
+  }
+
+  let lastReason = 'SMTP delivery unavailable';
+  for (let i = 0; i < attempts.length; i++) {
+    const attempt = attempts[i];
+    const transporter = nodemailer.createTransport({
+      host: connectHost,
+      port: attempt.port,
+      secure: attempt.secure,
+      ...timeoutOpts,
+      tls: {
+        servername: host
+      },
+      ...(user && pass ? { auth: { user, pass } } : {})
+    });
+    try {
+      const info = await transporter.sendMail(mail);
+      return { sent: true, messageId: info.messageId };
+    } catch (err) {
+      lastReason = err instanceof Error ? err.message : 'SMTP delivery failed';
+      if (i === attempts.length - 1 || !isRetryableSmtpError(err)) {
+        break;
+      }
+    } finally {
+      transporter.close();
+    }
+  }
+
+  console.warn(`${contextLabel} SMTP fallback (${lastReason}); persisted locally for mailto delivery.`);
+  return { sent: false, reason: lastReason };
 }
 
 interface TryoutRegistrationRecord {
@@ -114,19 +316,124 @@ interface TryoutRegistrationRecord {
   messageId?: string;
 }
 
+function readJsonArraySafe<T>(filePath: string): T[] {
+  try {
+    if (!fs.existsSync(filePath)) return [];
+    const raw = fs.readFileSync(filePath, 'utf8');
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function readCentralRoster(): CentralRosterRecord[] {
+  try {
+    fs.mkdirSync(path.dirname(CENTRAL_ROSTER_FILE), { recursive: true });
+    const current = readJsonArraySafe<CentralRosterRecord>(CENTRAL_ROSTER_FILE);
+    const byRef = new Map<string, CentralRosterRecord>();
+    for (const item of current) {
+      if (item && item.referenceId) {
+        byRef.set(item.referenceId, item);
+      }
+    }
+
+    let changed = !fs.existsSync(CENTRAL_ROSTER_FILE);
+
+    const regRows = readJsonArraySafe<AcademyRegistrationRecord>(REGISTRATIONS_FILE);
+    for (const r of regRows) {
+      if (r && r.referenceId && !byRef.has(r.referenceId)) {
+        const cleanAddress = (r.address || '').trim() || (r.notes || '').trim() || 'Not Provided';
+        byRef.set(r.referenceId, {
+          referenceId: r.referenceId,
+          playerName: r.fullName || 'Unknown Player',
+          address: cleanAddress,
+          telephone: r.phoneNumber || 'Not Provided',
+          positionPlayed: r.position || 'Not Specified',
+          registrationType: 'Regular Registration',
+          category: r.category,
+          ageOrGroup: r.age ? `Age ${r.age}` : undefined,
+          email: r.email,
+          submittedAt: r.submittedAt || new Date().toISOString()
+        });
+        changed = true;
+      }
+    }
+
+    const tryoutRows = readJsonArraySafe<TryoutRegistrationRecord>(TRYOUT_REGISTRATIONS_FILE);
+    for (const t of tryoutRows) {
+      if (t && t.referenceId && !byRef.has(t.referenceId)) {
+        byRef.set(t.referenceId, {
+          referenceId: t.referenceId,
+          playerName: t.fullName || 'Unknown Player',
+          address: (t.address || '').trim() || 'Not Provided',
+          telephone: t.phoneNumber || 'Not Provided',
+          positionPlayed: t.position || 'Not Specified',
+          registrationType: 'Open Tryouts 2027',
+          category: t.category,
+          ageOrGroup: t.ageGroup,
+          email: t.email,
+          submittedAt: t.submittedAt || new Date().toISOString()
+        });
+        changed = true;
+      }
+    }
+
+    const sorted = Array.from(byRef.values()).sort((a, b) =>
+      String(b.submittedAt || '').localeCompare(String(a.submittedAt || ''))
+    );
+
+    if (changed) {
+      fs.writeFileSync(CENTRAL_ROSTER_FILE, JSON.stringify(sorted, null, 2), 'utf8');
+    }
+
+    return sorted;
+  } catch (err) {
+    console.error('Error reading central roster database:', err);
+    return [];
+  }
+}
+
+function writeCentralRoster(records: CentralRosterRecord[]): CentralRosterRecord[] {
+  try {
+    fs.mkdirSync(path.dirname(CENTRAL_ROSTER_FILE), { recursive: true });
+    fs.writeFileSync(CENTRAL_ROSTER_FILE, JSON.stringify(records, null, 2), 'utf8');
+    return records;
+  } catch (err) {
+    console.error('Error writing central roster database:', err);
+    return records;
+  }
+}
+
+function saveToCentralRoster(entry: CentralRosterRecord): CentralRosterRecord[] {
+  try {
+    const current = readCentralRoster().filter((r) => r.referenceId !== entry.referenceId);
+    const updated = [entry, ...current];
+    return writeCentralRoster(updated);
+  } catch (err) {
+    console.error('Error saving to central roster database:', err);
+    return [];
+  }
+}
+
 function saveRegistrationRecord(record: AcademyRegistrationRecord) {
   try {
     fs.mkdirSync(path.dirname(REGISTRATIONS_FILE), { recursive: true });
-    let existing: AcademyRegistrationRecord[] = [];
-    if (fs.existsSync(REGISTRATIONS_FILE)) {
-      const raw = fs.readFileSync(REGISTRATIONS_FILE, 'utf8');
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        existing = parsed;
-      }
-    }
+    const existing = readJsonArraySafe<AcademyRegistrationRecord>(REGISTRATIONS_FILE);
     existing.unshift(record);
     fs.writeFileSync(REGISTRATIONS_FILE, JSON.stringify(existing, null, 2), 'utf8');
+    saveToCentralRoster({
+      referenceId: record.referenceId,
+      playerName: record.fullName,
+      address: (record.address || '').trim() || (record.notes || '').trim() || 'Not Provided',
+      telephone: record.phoneNumber,
+      positionPlayed: record.position,
+      registrationType: 'Regular Registration',
+      category: record.category,
+      ageOrGroup: record.age ? `Age ${record.age}` : undefined,
+      email: record.email,
+      submittedAt: record.submittedAt
+    });
   } catch (err) {
     console.error('Error saving registration record:', err);
   }
@@ -135,16 +442,21 @@ function saveRegistrationRecord(record: AcademyRegistrationRecord) {
 function saveTryoutRegistrationRecord(record: TryoutRegistrationRecord) {
   try {
     fs.mkdirSync(path.dirname(TRYOUT_REGISTRATIONS_FILE), { recursive: true });
-    let existing: TryoutRegistrationRecord[] = [];
-    if (fs.existsSync(TRYOUT_REGISTRATIONS_FILE)) {
-      const raw = fs.readFileSync(TRYOUT_REGISTRATIONS_FILE, 'utf8');
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        existing = parsed;
-      }
-    }
+    const existing = readJsonArraySafe<TryoutRegistrationRecord>(TRYOUT_REGISTRATIONS_FILE);
     existing.unshift(record);
     fs.writeFileSync(TRYOUT_REGISTRATIONS_FILE, JSON.stringify(existing, null, 2), 'utf8');
+    saveToCentralRoster({
+      referenceId: record.referenceId,
+      playerName: record.fullName,
+      address: (record.address || '').trim() || 'Not Provided',
+      telephone: record.phoneNumber,
+      positionPlayed: record.position,
+      registrationType: 'Open Tryouts 2027',
+      category: record.category,
+      ageOrGroup: record.ageGroup,
+      email: record.email,
+      submittedAt: record.submittedAt
+    });
   } catch (err) {
     console.error('Error saving tryout registration record:', err);
   }
@@ -404,7 +716,79 @@ function getGeminiClient(): GoogleGenAI | null {
   });
 }
 
+async function ensurePortalBundlesFresh(): Promise<void> {
+  if (process.env.NODE_ENV === 'production') return;
+  const jsDir = path.join(__dirname, 'public', 'js');
+  const coreOut = path.join(jsDir, 'portal-core.min.js');
+  const effectsOut = path.join(jsDir, 'portal-effects.min.js');
+
+  const sourceWatchPaths = [
+    path.join(__dirname, 'src', 'portal', 'core.ts'),
+    path.join(__dirname, 'src', 'portal', 'effects.ts'),
+    path.join(__dirname, 'src', 'portal', 'media.ts'),
+    path.join(__dirname, 'src', 'portal', 'modals.ts'),
+    path.join(__dirname, 'src', 'portal', 'pdf.ts'),
+    path.join(__dirname, 'src', 'portal', 'shared.ts'),
+    path.join(__dirname, 'src', 'components', 'IkoyiOfficeMap.tsx')
+  ];
+
+  let needsRebuild = !fs.existsSync(coreOut) || !fs.existsSync(effectsOut);
+  if (!needsRebuild) {
+    try {
+      const outMtime = Math.min(fs.statSync(coreOut).mtimeMs, fs.statSync(effectsOut).mtimeMs);
+      for (const srcPath of sourceWatchPaths) {
+        if (fs.existsSync(srcPath) && fs.statSync(srcPath).mtimeMs > outMtime) {
+          needsRebuild = true;
+          break;
+        }
+      }
+      if (!needsRebuild) {
+        const coreCode = fs.readFileSync(coreOut, 'utf8');
+        const chunkMatches = coreCode.matchAll(/["']\.\/((?:chunk|shared)-[A-Za-z0-9_-]+\.js)["']/g);
+        for (const m of chunkMatches) {
+          if (!fs.existsSync(path.join(jsDir, m[1]))) {
+            needsRebuild = true;
+            break;
+          }
+        }
+        if (!needsRebuild && !coreCode.includes('openFullscreenOfficeMap')) {
+          needsRebuild = true;
+        }
+      }
+    } catch {
+      needsRebuild = true;
+    }
+  }
+
+  if (!needsRebuild) return;
+
+  try {
+    const esbuild = await import('esbuild');
+    fs.rmSync(jsDir, { recursive: true, force: true });
+    fs.mkdirSync(jsDir, { recursive: true });
+    await esbuild.build({
+      entryPoints: [
+        path.join(__dirname, 'src', 'portal', 'core.ts'),
+        path.join(__dirname, 'src', 'portal', 'media.ts'),
+        path.join(__dirname, 'src', 'portal', 'modals.ts'),
+        path.join(__dirname, 'src', 'portal', 'pdf.ts'),
+        path.join(__dirname, 'src', 'portal', 'effects.ts')
+      ],
+      bundle: true,
+      splitting: true,
+      format: 'esm',
+      minify: true,
+      outdir: jsDir,
+      entryNames: 'portal-[name].min'
+    });
+  } catch (err) {
+    console.warn('Portal JS bundle sync warning:', err instanceof Error ? err.message : err);
+  }
+}
+
 async function startServer() {
+  await ensurePortalBundlesFresh();
+
   const app = express();
   app.use(express.json({ limit: '12mb' }));
   app.use(express.urlencoded({ extended: true }));
@@ -412,6 +796,19 @@ async function startServer() {
   const imageCacheOpts = { maxAge: '365d', immutable: true, etag: true };
   app.use('/media', express.static(path.join(__dirname, 'public', 'media'), imageCacheOpts));
   app.use('/players', express.static(path.join(__dirname, 'public', 'players'), imageCacheOpts));
+  app.use(
+    '/js',
+    express.static(path.join(__dirname, 'public', 'js'), {
+      etag: true,
+      setHeaders: (res, filePath) => {
+        if (path.basename(filePath).startsWith('portal-')) {
+          res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+        } else {
+          res.setHeader('Cache-Control', 'public, max-age=3600');
+        }
+      }
+    })
+  );
 
   app.post('/api/transcribe', async (req, res) => {
     const rawAudio = String(req.body?.audioBase64 || '').trim();
@@ -479,6 +876,7 @@ async function startServer() {
     const rawPosition = String(req.body?.position || '').trim();
     const rawPhoneNumber = String(req.body?.phoneNumber || req.body?.phone || '').trim();
     const rawEmail = String(req.body?.email || '').trim();
+    const rawAddress = req.body?.address ? String(req.body.address).trim() : undefined;
     const rawCategory = req.body?.category ? String(req.body.category).trim() : undefined;
     const rawNotes = req.body?.notes ? String(req.body.notes).trim() : undefined;
 
@@ -582,6 +980,55 @@ async function startServer() {
       </div>
     `;
 
+    const smtpReady = isSmtpConfigured();
+    if (smtpReady) {
+      const fromAddress =
+        process.env.SMTP_FROM ||
+        `Simolat Football Academy Admissions <${process.env.SMTP_USER || 'registrations@simolatfootballacademy.ng'}>`;
+
+      const dispatch = await sendMailResilient(
+        {
+          from: fromAddress,
+          to: ADMISSIONS_RECIPIENT,
+          replyTo: rawEmail,
+          subject: `Regular Registration Application: ${rawFullName} (${rawPosition}) [${referenceId}]`,
+          text: textBody,
+          html: htmlBody
+        },
+        'Academy registration'
+      );
+
+      if (dispatch.sent) {
+        saveRegistrationRecord({
+          referenceId,
+          fullName: rawFullName,
+          age: ageNum,
+          position: rawPosition,
+          phoneNumber: rawPhoneNumber,
+          email: rawEmail,
+          address: rawAddress,
+          recipient: ADMISSIONS_RECIPIENT,
+          category: rawCategory,
+          notes: rawNotes,
+          submittedAt,
+          emailSent: true,
+          messageId: dispatch.messageId
+        });
+
+        res.status(200).json({
+          ok: true,
+          emailSent: true,
+          deliveryMode: 'smtp',
+          smtpConfigured: true,
+          recipient: ADMISSIONS_RECIPIENT,
+          referenceId,
+          messageId: dispatch.messageId,
+          message: `Registration delivered directly to ${ADMISSIONS_RECIPIENT} (${referenceId}).`
+        });
+        return;
+      }
+    }
+
     saveRegistrationRecord({
       referenceId,
       fullName: rawFullName,
@@ -589,6 +1036,7 @@ async function startServer() {
       position: rawPosition,
       phoneNumber: rawPhoneNumber,
       email: rawEmail,
+      address: rawAddress,
       recipient: ADMISSIONS_RECIPIENT,
       category: rawCategory,
       notes: rawNotes,
@@ -600,14 +1048,14 @@ async function startServer() {
       ok: true,
       emailSent: false,
       deliveryMode: 'mailto-backup',
-      smtpConfigured: false,
+      smtpConfigured: smtpReady,
       recipient: ADMISSIONS_RECIPIENT,
       referenceId,
-      message: `Registration saved (${referenceId}). Opening pre-filled mailto:${ADMISSIONS_RECIPIENT} backup link.`
+      message: `Registration saved (${referenceId}) for ${ADMISSIONS_RECIPIENT}.`
     });
   });
 
-  // Open Tryouts Registration Form 2027 Email-Forwarding Endpoint -> tryouts@simolatfootballacademy.ng
+  // Open Tryouts Registration Form 2027 Email-Forwarding Endpoint -> tryouts@simolatfootballacademy.ng, info.simolatfa@gmail.com
   app.get('/api/tryouts-registration/status', (_req, res) => {
     res.json({
       recipient: TRYOUTS_RECIPIENT,
@@ -742,6 +1190,7 @@ async function startServer() {
       res.status(200).json({
         ok: true,
         emailSent: false,
+        deliveryMode: 'mailto-backup',
         smtpConfigured: false,
         recipient: TRYOUTS_RECIPIENT,
         referenceId,
@@ -750,21 +1199,23 @@ async function startServer() {
       return;
     }
 
-    try {
-      const transporter = createMailTransporter();
-      const fromAddress =
-        process.env.SMTP_FROM ||
-        `Simolat Football Academy Tryouts <${process.env.SMTP_USER || TRYOUTS_RECIPIENT}>`;
+    const fromAddress =
+      process.env.SMTP_FROM ||
+      `Simolat Football Academy Tryouts <${process.env.SMTP_USER || 'tryouts@simolatfootballacademy.ng'}>`;
 
-      const info = await transporter.sendMail({
+    const dispatch = await sendMailResilient(
+      {
         from: fromAddress,
         to: TRYOUTS_RECIPIENT,
         ...(email ? { replyTo: email } : {}),
         subject: `Open Tryouts 2027 Application: ${fullName} (${ageGroup} • ${position}) [${referenceId}]`,
         text: textBody,
         html: htmlBody
-      });
+      },
+      'Tryouts'
+    );
 
+    if (dispatch.sent) {
       saveTryoutRegistrationRecord({
         referenceId,
         category,
@@ -783,49 +1234,300 @@ async function startServer() {
         recipient: TRYOUTS_RECIPIENT,
         submittedAt,
         emailSent: true,
-        messageId: info.messageId
+        messageId: dispatch.messageId
       });
 
       res.status(200).json({
         ok: true,
         emailSent: true,
+        deliveryMode: 'smtp',
         smtpConfigured: true,
         recipient: TRYOUTS_RECIPIENT,
         referenceId,
-        messageId: info.messageId,
+        messageId: dispatch.messageId,
         message: `Tryouts application successfully delivered to ${TRYOUTS_RECIPIENT}.`
       });
-    } catch (err) {
-      console.error('Tryouts SMTP email-forwarding error:', err);
-      saveTryoutRegistrationRecord({
-        referenceId,
-        category,
-        fullName,
-        dob,
-        ageGroup,
-        position,
-        foot,
-        nin,
-        school,
-        phoneNumber,
-        email: email || 'Not Provided',
-        guardian,
-        address,
-        medical,
-        recipient: TRYOUTS_RECIPIENT,
-        submittedAt,
-        emailSent: false
-      });
-
-      res.status(502).json({
-        ok: false,
-        emailSent: false,
-        smtpConfigured: true,
-        recipient: TRYOUTS_RECIPIENT,
-        referenceId,
-        error: `Tryouts application saved (${referenceId}), but SMTP delivery to ${TRYOUTS_RECIPIENT} failed. Use the direct email button below or check SMTP credentials.`
-      });
+      return;
     }
+
+    saveTryoutRegistrationRecord({
+      referenceId,
+      category,
+      fullName,
+      dob,
+      ageGroup,
+      position,
+      foot,
+      nin,
+      school,
+      phoneNumber,
+      email: email || 'Not Provided',
+      guardian,
+      address,
+      medical,
+      recipient: TRYOUTS_RECIPIENT,
+      submittedAt,
+      emailSent: false
+    });
+
+    res.status(200).json({
+      ok: true,
+      emailSent: false,
+      deliveryMode: 'mailto-backup',
+      smtpConfigured: true,
+      recipient: TRYOUTS_RECIPIENT,
+      referenceId,
+      message: `Tryouts application saved (${referenceId}) for ${TRYOUTS_RECIPIENT}. Automated SMTP delivery is unavailable; use the direct email button or print/export options.`
+    });
+  });
+
+  // Database Administrator Authentication Endpoints
+  app.get('/admin-login', (_req, res) => {
+    res.redirect('/admin-roster-login.html');
+  });
+
+  app.get('/api/admin/session', (req, res) => {
+    const admin = getAuthenticatedAdmin(req);
+    res.json({
+      ok: true,
+      authenticated: Boolean(admin),
+      user: admin?.user || null,
+      expiresAt: admin?.exp || null
+    });
+  });
+
+  app.post('/api/admin/login', (req, res) => {
+    const clientIp = String(req.ip || req.socket.remoteAddress || 'unknown');
+    const now = Date.now();
+    const attemptState = adminLoginAttempts.get(clientIp);
+    if (attemptState && attemptState.resetAt > now && attemptState.count >= 8) {
+      const retryAfterSec = Math.ceil((attemptState.resetAt - now) / 1000);
+      res.status(429).json({
+        ok: false,
+        error: `Too many failed login attempts. Try again in ${retryAfterSec} seconds.`
+      });
+      return;
+    }
+
+    const username = String(req.body?.username || req.body?.email || '').trim().toLowerCase();
+    const password = String(req.body?.password || '');
+
+    const userValid = Boolean(username) && safeTimingEqual(username, ROSTER_ADMIN_USER);
+    const passValid = Boolean(password) && safeTimingEqual(password, ROSTER_ADMIN_PASSWORD);
+
+    if (!userValid || !passValid) {
+      const currentCount = attemptState && attemptState.resetAt > now ? attemptState.count + 1 : 1;
+      adminLoginAttempts.set(clientIp, { count: currentCount, resetAt: now + 15 * 60 * 1000 });
+      res.status(401).json({
+        ok: false,
+        error: 'Invalid Database Administrator email or password.'
+      });
+      return;
+    }
+
+    adminLoginAttempts.delete(clientIp);
+    const { token, exp } = signAdminSessionToken(ROSTER_ADMIN_USER);
+    const isHttps = req.secure || String(req.headers['x-forwarded-proto'] || '').includes('https');
+    res.cookie(ADMIN_COOKIE_NAME, token, {
+      httpOnly: true,
+      secure: isHttps,
+      sameSite: isHttps ? 'none' : 'lax',
+      maxAge: ADMIN_SESSION_TTL_MS,
+      path: '/'
+    });
+    res.json({
+      ok: true,
+      authenticated: true,
+      user: ROSTER_ADMIN_USER,
+      token,
+      expiresAt: exp
+    });
+  });
+
+  app.post('/api/admin/logout', (req, res) => {
+    const isHttps = req.secure || String(req.headers['x-forwarded-proto'] || '').includes('https');
+    res.clearCookie(ADMIN_COOKIE_NAME, {
+      httpOnly: true,
+      secure: isHttps,
+      sameSite: isHttps ? 'none' : 'lax',
+      path: '/'
+    });
+    res.json({ ok: true, authenticated: false });
+  });
+
+  // Central Single Database API for Unified Regular + Open Tryouts 2027 Registration Roster
+  app.get('/api/central-registration-roster', (req, res) => {
+    const admin = getAuthenticatedAdmin(req);
+    const typeFilter = String(req.query?.type || 'all').toLowerCase();
+    const q = String(req.query?.q || '').trim().toLowerCase();
+    const allRecords = readCentralRoster();
+    const regularCount = allRecords.filter((r) => r.registrationType === 'Regular Registration').length;
+    const tryoutsCount = allRecords.filter((r) => r.registrationType === 'Open Tryouts 2027').length;
+
+    let filtered = allRecords;
+    if (typeFilter === 'regular') {
+      filtered = filtered.filter((r) => r.registrationType === 'Regular Registration');
+    } else if (typeFilter === 'tryouts') {
+      filtered = filtered.filter((r) => r.registrationType === 'Open Tryouts 2027');
+    }
+
+    if (q) {
+      filtered = filtered.filter((r) =>
+        [
+          r.playerName,
+          r.address,
+          admin ? r.telephone : '',
+          r.positionPlayed,
+          r.registrationType,
+          r.referenceId
+        ]
+          .join(' ')
+          .toLowerCase()
+          .includes(q)
+      );
+    }
+
+    const responseRecords = filtered.map((r) => ({
+      referenceId: r.referenceId,
+      playerName: r.playerName,
+      address: r.address,
+      telephone: admin ? r.telephone : maskTelephonePublic(r.telephone),
+      telephoneMasked: !admin,
+      positionPlayed: r.positionPlayed,
+      registrationType: r.registrationType,
+      category: r.category,
+      ageOrGroup: r.ageOrGroup,
+      ...(admin && r.email ? { email: r.email } : {}),
+      submittedAt: r.submittedAt
+    }));
+
+    res.json({
+      ok: true,
+      databaseFile: 'data/central_registration_roster.json',
+      adminAuthenticated: Boolean(admin),
+      adminUser: admin?.user || null,
+      totalCount: allRecords.length,
+      regularCount,
+      tryoutsCount,
+      count: responseRecords.length,
+      records: responseRecords
+    });
+  });
+
+  app.post('/api/central-registration-roster', (req, res) => {
+    const admin = getAuthenticatedAdmin(req);
+    if (!admin) {
+      res.status(401).json({
+        ok: false,
+        error: 'Database Administrator login required to add roster entries directly.'
+      });
+      return;
+    }
+
+    const playerName = String(req.body?.playerName || req.body?.fullName || '').trim();
+    const address = String(req.body?.address || '').trim();
+    const telephone = String(req.body?.telephone || req.body?.phoneNumber || '').trim();
+    const positionPlayed = String(req.body?.positionPlayed || req.body?.position || '').trim();
+    const rawType = String(req.body?.registrationType || 'Regular Registration').trim();
+    const registrationType: 'Regular Registration' | 'Open Tryouts 2027' = /tryout/i.test(rawType)
+      ? 'Open Tryouts 2027'
+      : 'Regular Registration';
+
+    if (playerName.length < 2) {
+      res.status(400).json({ ok: false, error: 'Player Name (at least 2 characters) is required.' });
+      return;
+    }
+    if (!address) {
+      res.status(400).json({ ok: false, error: 'Player Residential Address is required.' });
+      return;
+    }
+    if (telephone.length < 7) {
+      res.status(400).json({ ok: false, error: 'Valid Telephone number is required.' });
+      return;
+    }
+    if (!positionPlayed) {
+      res.status(400).json({ ok: false, error: 'Position Played is required.' });
+      return;
+    }
+
+    const prefix = registrationType === 'Open Tryouts 2027' ? 'SFA-TRY-2027' : 'SFA-REG';
+    const referenceId = `${prefix}-${Date.now().toString(36).toUpperCase()}`;
+    const entry: CentralRosterRecord = {
+      referenceId,
+      playerName,
+      address,
+      telephone,
+      positionPlayed,
+      registrationType,
+      submittedAt: new Date().toISOString()
+    };
+    const updated = saveToCentralRoster(entry);
+    res.status(201).json({
+      ok: true,
+      record: entry,
+      totalCount: updated.length
+    });
+  });
+
+  app.patch('/api/central-registration-roster/:referenceId', (req, res) => {
+    const admin = getAuthenticatedAdmin(req);
+    if (!admin) {
+      res.status(401).json({ ok: false, error: 'Database Administrator login required to edit roster records.' });
+      return;
+    }
+    const refId = String(req.params.referenceId || '').trim();
+    const allRecords = readCentralRoster();
+    const idx = allRecords.findIndex((r) => r.referenceId === refId);
+    if (idx === -1) {
+      res.status(404).json({ ok: false, error: 'Player record not found.' });
+      return;
+    }
+
+    const existing = allRecords[idx];
+    const playerName = req.body?.playerName !== undefined ? String(req.body.playerName).trim() : existing.playerName;
+    const address = req.body?.address !== undefined ? String(req.body.address).trim() : existing.address;
+    const telephone = req.body?.telephone !== undefined ? String(req.body.telephone).trim() : existing.telephone;
+    const positionPlayed =
+      req.body?.positionPlayed !== undefined ? String(req.body.positionPlayed).trim() : existing.positionPlayed;
+    const rawType =
+      req.body?.registrationType !== undefined ? String(req.body.registrationType).trim() : existing.registrationType;
+    const registrationType: 'Regular Registration' | 'Open Tryouts 2027' = /tryout/i.test(rawType)
+      ? 'Open Tryouts 2027'
+      : 'Regular Registration';
+
+    if (playerName.length < 2 || !address || telephone.length < 7 || !positionPlayed) {
+      res.status(400).json({ ok: false, error: 'Player Name, Address, Telephone, and Position Played are required.' });
+      return;
+    }
+
+    const updatedRecord: CentralRosterRecord = {
+      ...existing,
+      playerName,
+      address,
+      telephone,
+      positionPlayed,
+      registrationType
+    };
+    allRecords[idx] = updatedRecord;
+    writeCentralRoster(allRecords);
+    res.json({ ok: true, record: updatedRecord });
+  });
+
+  app.delete('/api/central-registration-roster/:referenceId', (req, res) => {
+    const admin = getAuthenticatedAdmin(req);
+    if (!admin) {
+      res.status(401).json({ ok: false, error: 'Database Administrator login required to delete roster records.' });
+      return;
+    }
+    const refId = String(req.params.referenceId || '').trim();
+    const allRecords = readCentralRoster();
+    const nextRecords = allRecords.filter((r) => r.referenceId !== refId);
+    if (nextRecords.length === allRecords.length) {
+      res.status(404).json({ ok: false, error: 'Player record not found.' });
+      return;
+    }
+    writeCentralRoster(nextRecords);
+    res.json({ ok: true, deletedReferenceId: refId, totalCount: nextRecords.length });
   });
 
   // API Routes for Simolat Football Academy Table
